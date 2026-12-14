@@ -350,13 +350,20 @@ class RenewableHuberRegressor:
         # given afterwards gets the same one-off dispatch decision a fresh one
         # would, which is safe because the restored state is host NumPy either
         # way. Restoring alone never calibrates -- there is no batch shape yet.
+        # Validate the destination precision before any upload or engine creation.
+        # A valid float64 information matrix can overflow on migration to float32.
+        with np.errstate(over="ignore"):
+            coefficients = np.asarray(state.coefficients, dtype=config.dtype)
+            information = np.asarray(state.information, dtype=config.dtype)
+        if not np.isfinite(coefficients).all() or not np.isfinite(information).all():
+            raise ValidationError(f"checkpoint values exceed the range of {config.dtype}")
         self._backend = self._initial_backend(config)
         self.backend_ = self._backend.name
         self.device_ = self._backend.device
         self._sync_backend_attributes(capabilities_of(self._backend))
         self._state = RenewableHuberState(
-            coefficients=self._backend.asarray(state.coefficients),
-            information=self._backend.asarray(state.information),
+            coefficients=self._backend.asarray(coefficients),
+            information=self._backend.asarray(information),
             n_samples_seen=state.n_samples_seen,
             batch_count=state.batch_count,
             previous_lambda=state.previous_lambda,
