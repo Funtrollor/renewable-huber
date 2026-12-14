@@ -66,10 +66,10 @@ impl<T: CpuScalar> Workspace<T> {
         );
         // One cache-resident block of weighted rows per Gram worker, not the
         // whole weighted design; see `GRAM_ROW_CHUNK`.
+        let workers = gram_workers.max(1);
         self.weighted_rows.resize(
-            gram_workers
-                .max(1)
-                .checked_mul(n_rows.min(GRAM_ROW_CHUNK))
+            workers
+                .checked_mul(n_rows.div_ceil(workers).min(GRAM_ROW_CHUNK))
                 .and_then(|rows| rows.checked_mul(n_parameters))
                 .and_then(|length| length.checked_mul(if implicit { 2 } else { 1 }))
                 .ok_or(CoreError::SizeOverflow)?,

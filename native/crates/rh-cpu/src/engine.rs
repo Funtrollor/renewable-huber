@@ -30,6 +30,9 @@ use crate::PARALLEL_VECTOR_WORK;
 pub struct CpuEngine<T: CpuScalar, S: DenseSolver<T> = NalgebraSolver> {
     solver: S,
     workspace: Workspace<T>,
+    // A small design can stay hot through all Newton and line-search rounds.
+    // Larger matrices must never grow this bounded per-engine buffer.
+    small_design: Vec<T>,
     marker: PhantomData<T>,
 }
 
@@ -44,6 +47,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         Self {
             solver,
             workspace: Workspace::default(),
+            small_design: Vec::new(),
             marker: PhantomData,
         }
     }
@@ -78,6 +82,29 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         config.validate()?;
         batch.validate_features(state)?;
         batch.n_parameters = state.n_parameters();
+        let entries = batch
+            .n_rows
+            .checked_mul(batch.n_parameters)
+            .ok_or(CoreError::SizeOverflow)?;
+        if entries <= (1024 * 1024) / std::mem::size_of::<T>() {
+            let mut expanded = std::mem::take(&mut self.small_design);
+            expanded.clear();
+            expanded.reserve(entries);
+            for row in batch.x_design.chunks_exact(state.n_features_in) {
+                expanded.extend_from_slice(row);
+                expanded.push(T::one());
+            }
+            let result = self.update_validated(
+                BatchView {
+                    x_design: &expanded,
+                    ..batch
+                },
+                state,
+                config,
+            );
+            self.small_design = expanded;
+            return result;
+        }
         self.update_validated(batch, state, config)
     }
 
