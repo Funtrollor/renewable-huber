@@ -66,20 +66,14 @@ cudaError_t launch_add_scaled_identity(
 );
 
 template <typename T>
-cudaError_t launch_add_matrix(
-    const T* left,
-    const T* right,
+cudaError_t launch_accumulate_gram(
+    const T* gram,
+    const T* history,
     T* output,
-    int64_t count,
-    cudaStream_t stream
-);
-
-template <typename T>
-cudaError_t launch_scale_and_add_identity(
-    T* matrix,
     int64_t side,
     T scale,
     T ridge,
+    bool lower_only,
     cudaStream_t stream
 );
 
@@ -114,9 +108,6 @@ cudaError_t launch_transpose(
     int64_t columns,
     cudaStream_t stream
 );
-
-template <typename T>
-cudaError_t launch_mirror_lower_triangle(T* matrix, int64_t side, cudaStream_t stream);
 
 /*
  * L1 building blocks.  `penalized_count` is the number of leading coordinates

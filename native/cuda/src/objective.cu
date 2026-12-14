@@ -16,13 +16,10 @@ namespace rh_cuda::engine {
 template <typename T>
 bool prefer_syrkx_for_gram(int rows, int parameters) noexcept {
     /*
-     * SYRKX saves roughly half of the matrix multiplication work, but it also
-     * needs a separate p-by-p mirror kernel and cuBLAS selects less efficient
-     * kernels for narrow output matrices.  The crossover is dtype-dependent:
-     * the standard shape sweep on an RTX 5070 Ti puts it above p=90 for both
-     * types, while p=256 wins decisively.  Keep GEMM for narrow and short
-     * batches; this also avoids paying the mirror cost when p^2 dominates the
-     * useful row work.
+     * SYRKX saves roughly half the matrix multiplication work but cuBLAS
+     * selects less efficient kernels for narrow outputs. The crossover on
+     * an RTX 5070 Ti lies between p=90 and p=256. Both paths fuse triangle
+     * handling with accumulation, and keep GEMM for short batches.
      */
     constexpr int minimum_parameters = std::is_same_v<T, float> ? 192 : 128;
     return parameters >= minimum_parameters && rows >= parameters;
@@ -48,12 +45,6 @@ void compute_weighted_gram(RhCudaEngine* engine, int rows, int parameters) {
                 parameters
             ),
             "compute weighted Gram matrix with SYRKX"
-        );
-        check_cuda(
-            rh_cuda::launch_mirror_lower_triangle(
-                typed<T>(engine->d_gram), parameters, engine->stream
-            ),
-            "mirror weighted Gram matrix"
         );
         return;
     }
@@ -396,26 +387,18 @@ void compute_gradient_hessian(
         "form weighted design"
     );
     compute_weighted_gram<T>(engine, rows, parameters);
-    const int64_t square = engine->n_parameters * engine->n_parameters;
     check_cuda(
-        rh_cuda::launch_add_matrix(
+        rh_cuda::launch_accumulate_gram(
             typed<T>(engine->d_gram),
             typed<T>(engine->d_information),
-            typed<T>(engine->d_hessian),
-            square,
-            engine->stream
-        ),
-        "add historical information to Hessian"
-    );
-    check_cuda(
-        rh_cuda::launch_scale_and_add_identity(
             typed<T>(engine->d_hessian),
             parameters,
             positive_inv_total,
             ridge,
+            prefer_syrkx_for_gram<T>(rows, parameters),
             engine->stream
         ),
-        "scale Hessian and add ridge"
+        "form scaled and regularized Hessian"
     );
 }
 template <typename T>
@@ -541,11 +524,14 @@ void final_information(
     );
     compute_weighted_gram<T>(engine, rows, parameters);
     check_cuda(
-        rh_cuda::launch_add_matrix(
-            typed<T>(engine->d_information),
+        rh_cuda::launch_accumulate_gram(
             typed<T>(engine->d_gram),
+            typed<T>(engine->d_information),
             typed<T>(engine->d_information_next),
-            engine->n_parameters * engine->n_parameters,
+            parameters,
+            static_cast<T>(1),
+            static_cast<T>(0),
+            true,
             engine->stream
         ),
         "form next renewable information"

@@ -122,33 +122,27 @@ __global__ void add_scaled_identity_kernel(
 }
 
 template <typename T>
-__global__ void add_matrix_kernel(
-    const T* left,
-    const T* right,
+__global__ void accumulate_gram_kernel(
+    const T* gram,
+    const T* history,
     T* output,
-    int64_t count
-) {
-    const int64_t index = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-    if (index < count) {
-        output[index] = left[index] + right[index];
-    }
-}
-
-template <typename T>
-__global__ void scale_and_add_identity_kernel(
-    T* matrix,
     int64_t side,
     T scale,
-    T ridge
+    T ridge,
+    bool lower_only
 ) {
     const int64_t index = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-    const int64_t count = side * side;
-    if (index >= count) {
+    if (index >= side * side) {
         return;
     }
-    const int64_t row = index % side;
     const int64_t column = index / side;
-    matrix[index] = matrix[index] * scale + (row == column ? ridge : static_cast<T>(0));
+    const int64_t row = index % side;
+    // Column-major: SYRKX writes only the lower triangle. For persistent
+    // information also canonicalize GEMM: X_i * (w * X_j) and its transpose
+    // may round differently. Do not mirror a possibly asymmetric checkpoint.
+    const int64_t source = lower_only && row < column ? row * side + column : index;
+    const T value = history[index] + gram[source];
+    output[index] = value * scale + (row == column ? ridge : static_cast<T>(0));
 }
 
 template <typename T>
@@ -195,22 +189,6 @@ __global__ void transpose_kernel(
     const int64_t row = index / columns;
     const int64_t column = index % columns;
     output[column * rows + row] = input[row * columns + column];
-}
-
-template <typename T>
-__global__ void mirror_lower_triangle_kernel(T* matrix, int64_t side) {
-    const int64_t index = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-    const int64_t count = side * side;
-    if (index >= count) {
-        return;
-    }
-    // Matrices in the CUDA engine use column-major layout. cuBLAS SYRKX
-    // writes the lower triangle; copy it into the matching upper entries.
-    const int64_t row = index % side;
-    const int64_t column = index / side;
-    if (row < column) {
-        matrix[index] = matrix[row * side + column];
-    }
 }
 
 template <typename T>
@@ -630,28 +608,18 @@ cudaError_t launch_add_scaled_identity(
 }
 
 template <typename T>
-cudaError_t launch_add_matrix(
-    const T* left,
-    const T* right,
+cudaError_t launch_accumulate_gram(
+    const T* gram,
+    const T* history,
     T* output,
-    int64_t count,
-    cudaStream_t stream
-) {
-    add_matrix_kernel<<<blocks_for(count), kThreadsPerBlock, 0, stream>>>(left, right, output, count);
-    return last_launch_error<T>();
-}
-
-template <typename T>
-cudaError_t launch_scale_and_add_identity(
-    T* matrix,
     int64_t side,
     T scale,
     T ridge,
+    bool lower_only,
     cudaStream_t stream
 ) {
-    const int64_t count = side * side;
-    scale_and_add_identity_kernel<<<blocks_for(count), kThreadsPerBlock, 0, stream>>>(
-        matrix, side, scale, ridge
+    accumulate_gram_kernel<<<blocks_for(side * side), kThreadsPerBlock, 0, stream>>>(
+        gram, history, output, side, scale, ridge, lower_only
     );
     return last_launch_error<T>();
 }
@@ -702,15 +670,6 @@ cudaError_t launch_transpose(
     const int64_t count = rows * columns;
     transpose_kernel<<<blocks_for(count), kThreadsPerBlock, 0, stream>>>(
         input, output, rows, columns
-    );
-    return last_launch_error<T>();
-}
-
-template <typename T>
-cudaError_t launch_mirror_lower_triangle(T* matrix, int64_t side, cudaStream_t stream) {
-    const int64_t count = side * side;
-    mirror_lower_triangle_kernel<<<blocks_for(count), kThreadsPerBlock, 0, stream>>>(
-        matrix, side
     );
     return last_launch_error<T>();
 }
@@ -843,17 +802,11 @@ template cudaError_t launch_add_scaled_identity<float>(
 template cudaError_t launch_add_scaled_identity<double>(
     const double*, double*, int64_t, double, cudaStream_t
 );
-template cudaError_t launch_add_matrix<float>(
-    const float*, const float*, float*, int64_t, cudaStream_t
+template cudaError_t launch_accumulate_gram<float>(
+    const float*, const float*, float*, int64_t, float, float, bool, cudaStream_t
 );
-template cudaError_t launch_add_matrix<double>(
-    const double*, const double*, double*, int64_t, cudaStream_t
-);
-template cudaError_t launch_scale_and_add_identity<float>(
-    float*, int64_t, float, float, cudaStream_t
-);
-template cudaError_t launch_scale_and_add_identity<double>(
-    double*, int64_t, double, double, cudaStream_t
+template cudaError_t launch_accumulate_gram<double>(
+    const double*, const double*, double*, int64_t, double, double, bool, cudaStream_t
 );
 template cudaError_t launch_axpby<float>(
     const float*, float, const float*, float, float*, int64_t, cudaStream_t
@@ -875,8 +828,6 @@ template cudaError_t launch_transpose<float>(
 template cudaError_t launch_transpose<double>(
     const double*, double*, int64_t, int64_t, cudaStream_t
 );
-template cudaError_t launch_mirror_lower_triangle<float>(float*, int64_t, cudaStream_t);
-template cudaError_t launch_mirror_lower_triangle<double>(double*, int64_t, cudaStream_t);
 template cudaError_t launch_penalty_sign<float>(
     const float*, float*, int64_t, int64_t, cudaStream_t
 );
