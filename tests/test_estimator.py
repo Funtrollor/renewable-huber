@@ -99,9 +99,29 @@ class RenewableHuberRegressorTests(unittest.TestCase):
             model.score(self.X, self.y, sample_weight=weights), expected, places=12
         )
 
+    def test_constant_score_and_device_output_contract(self) -> None:
+        model = RenewableHuberRegressor(backend="numpy", dtype="float32").fit(self.X, self.y)
+        self.assertEqual(model.score(self.X, np.full_like(self.y, 0.1)), 0.0)
+        with self.assertRaisesRegex(BackendContractError, "native_cuda"):
+            model.predict_device(self.X)
+        model.fit(self.X, np.zeros_like(self.y))
+        self.assertEqual(model.score(self.X, np.zeros_like(self.y)), 1.0)
+
+    def test_target_shape_is_not_silently_flattened(self) -> None:
+        model = RenewableHuberRegressor().fit(self.X, self.y[:, None])
+        with self.assertRaisesRegex(ValidationError, "one-dimensional"):
+            model.score(self.X, self.y.reshape(-1, 2))
+
+    def test_weight_overflow_is_rejected_before_update(self) -> None:
+        with np.errstate(over="ignore"), self.assertRaisesRegex(ValidationError, "finite sum"):
+            RenewableHuberRegressor(dtype="float32").fit(
+                self.X, self.y, sample_weight=np.full_like(self.y, 1e38)
+            )
+
     def test_invalid_sample_weight_is_rejected(self) -> None:
         invalid_weights = (
             np.ones(self.X.shape[0] - 1),
+            np.ones((self.X.shape[0], 1)),
             np.full(self.X.shape[0], -1.0),
             np.zeros(self.X.shape[0]),
             np.full(self.X.shape[0], np.nan),

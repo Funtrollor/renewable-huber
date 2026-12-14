@@ -364,12 +364,28 @@ def forced_environment(profile: Profile) -> Iterator[None]:
                 os.environ[name] = original
 
 
+DLPACK_CLASSES = {
+    "cupy": "CuPyDlpackProtocolIntegrationTests",
+    "torch": "PyTorchDlpackIntegrationTests",
+    "tensorflow": "TensorFlowDlpackIntegrationTests",
+}
+
+
+def _test_ids(suite: unittest.TestSuite) -> Iterator[str]:
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from _test_ids(test)
+        else:
+            yield test.id()
+
+
 def run_profile(
     profile: Profile,
     *,
     verbosity: int = 1,
     failfast: bool = False,
     stream: object | None = None,
+    require_dlpack: str | None = None,
 ) -> int:
     """Run one profile and return its process exit code."""
 
@@ -403,7 +419,17 @@ def run_profile(
     # The suite is built inside the forced environment as well as run in it:
     # a framework that reads the variable at import time must see it too.
     with forced_environment(profile):
-        result = runner.run(build_suite(profile))
+        suite = build_suite(profile)
+        if require_dlpack:
+            prefix = f"tests.test_dlpack_adapters.{DLPACK_CLASSES[require_dlpack]}."
+            required = {name for name in _test_ids(suite) if name.startswith(prefix)}
+            if not required:
+                print(f"no {require_dlpack} DLPack integration tests found", file=sys.stderr)
+                return 2
+        result = runner.run(suite)
+        if require_dlpack and any(case.id() in required for case, _ in result.skipped):
+            print(f"required {require_dlpack} DLPack integration was skipped", file=sys.stderr)
+            return 2
 
     if profile.required:
         if result.testsRun == 0:
@@ -430,6 +456,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("--failfast", action="store_true")
+    parser.add_argument(
+        "--require-dlpack",
+        choices=tuple(DLPACK_CLASSES),
+        help="fail cuda if a specific real-device integration is absent or skipped",
+    )
     args = parser.parse_args(argv)
 
     if args.list:
@@ -445,11 +476,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.profile is None:
         parser.error("a profile name is required unless --list or --check is given")
+    if args.require_dlpack and args.profile != "cuda":
+        parser.error("--require-dlpack requires the cuda profile")
 
     return run_profile(
         PROFILES[args.profile],
         verbosity=2 if args.verbose else 1,
         failfast=args.failfast,
+        require_dlpack=args.require_dlpack,
     )
 
 

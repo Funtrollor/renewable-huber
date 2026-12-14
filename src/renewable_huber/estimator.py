@@ -15,6 +15,7 @@ from .backends.cpu_dispatch import auto_cpu_dispatch_applies, select_cpu_backend
 from .config import BackendName, DeviceName, DTypeName, EstimatorConfig, Penalty
 from .core import UpdateDiagnostics, renewable_update
 from .exceptions import BackendContractError, NotFittedError, ValidationError
+from .metrics import r2_score
 from .serialization import (
     FORMAT_VERSION,
     CheckpointPayload,
@@ -195,27 +196,42 @@ class RenewableHuberRegressor:
             return prediction
         return backend.xp.matmul(design, state.coefficients)
 
-    def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = None) -> float:
-        """Return the ordinary coefficient of determination (R²)."""
+    def predict_device(self, X: ArrayLike) -> Any:
+        """Return a same-framework GPU vector for native CUDA device input.
 
+        Accepts CUDA CuPy, PyTorch or TensorFlow eager input. Only the fitted
+        parameters are uploaded; the data and output stay on device. Use
+        predict() for the usual NumPy result and native engine reduction order.
+        """
+        state = self._require_state()
         backend = self._require_backend()
+        project = capabilities_of(backend).device_predict
+        if project is None:
+            raise BackendContractError("predict_device requires backend='native_cuda'")
+        self._validate_feature_names(X)
+        return project(self._validate_features(X, state.n_features_in, backend), state)
+
+    def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = None) -> float:
+        """Return weighted or ordinary R²; device inputs must share one framework."""
+        backend = self._require_backend()
+        capabilities = capabilities_of(backend)
+        if capabilities.native_score is not None:
+            state = self._require_state()
+            self._validate_feature_names(X)
+            features = self._validate_features(X, state.n_features_in, backend)
+            target = self._validate_target(y, features.shape[0], backend)
+            weights, weight_sum = self._validate_sample_weight(
+                sample_weight, features.shape[0], backend
+            )
+            score = capabilities.native_score(features, target, weights, weight_sum, state)
+            self._sync_backend_attributes(capabilities)
+            return score
         prediction = self.predict(X)
-        y_array = self._validate_target(y, prediction.shape[0], backend)
+        target = self._validate_target(y, prediction.shape[0], backend)
         weights, weight_sum = self._validate_sample_weight(
             sample_weight, prediction.shape[0], backend
         )
-        squared_residual = (y_array - prediction) ** 2
-        if weights is None:
-            residual_sum = backend.scalar(backend.xp.sum(squared_residual))
-            target_mean = backend.xp.mean(y_array)
-            total_sum = backend.scalar(backend.xp.sum((y_array - target_mean) ** 2))
-        else:
-            residual_sum = backend.scalar(backend.xp.sum(weights * squared_residual))
-            target_mean = backend.xp.sum(weights * y_array) / weight_sum
-            total_sum = backend.scalar(backend.xp.sum(weights * (y_array - target_mean) ** 2))
-        if not total_sum:
-            return 1.0 if not residual_sum else 0.0
-        return 1.0 - residual_sum / total_sum
+        return r2_score(backend.xp, target, prediction, weights, weight_sum)
 
     @property
     def state_(self) -> RenewableHuberState:
@@ -639,7 +655,11 @@ class RenewableHuberRegressor:
             y = y.to_numpy()
         RenewableHuberRegressor._reject_complex(y, "y")
         try:
-            y_array = backend.reshape(backend.asarray(y), (-1,))
+            y_array = backend.asarray(y)
+            if len(y_array.shape) == 2 and y_array.shape[1] == 1:
+                y_array = backend.reshape(y_array, (-1,))
+            if len(y_array.shape) != 1:
+                raise ValidationError("y must be a one-dimensional numeric array")
         except BackendContractError:
             # A backend refusing input for a stated reason has already said
             # something more precise than the coercion message below. Only
@@ -671,7 +691,9 @@ class RenewableHuberRegressor:
             sample_weight = sample_weight.to_numpy()
         RenewableHuberRegressor._reject_complex(sample_weight, "sample_weight")
         try:
-            weights = backend.reshape(backend.asarray(sample_weight), (-1,))
+            weights = backend.asarray(sample_weight)
+            if len(weights.shape) != 1:
+                raise ValidationError("sample_weight must be a one-dimensional numeric array")
         except BackendContractError:
             # A backend refusing input for a stated reason has already said
             # something more precise than the coercion message below. Only
@@ -705,6 +727,8 @@ class RenewableHuberRegressor:
             if capabilities.sum_scalar is not None
             else backend.scalar(backend.xp.sum(weights))
         )
+        if not np.isfinite(weight_sum):
+            raise ValidationError("sample_weight must have a finite sum")
         if weight_sum <= 0:
             raise ValidationError("sample_weight cannot be all zero")
         return weights, weight_sum

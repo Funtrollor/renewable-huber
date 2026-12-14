@@ -44,6 +44,9 @@ class BackendCapabilities:
     native_update_penalties: frozenset[str] | None = None
     #: Predict through resident native coefficients.
     native_predict: Callable[..., Any] | None = None
+    #: Optional CUDA projection and scoring, preserving the input framework.
+    device_predict: Callable[..., Any] | None = None
+    native_score: Callable[..., float] | None = None
     #: Build the design matrix, possibly leaving the intercept to the engine.
     native_design_matrix: Callable[..., Any] | None = None
 
@@ -95,6 +98,8 @@ def _probe(backend: Any) -> BackendCapabilities:
         native_update=_callable_or_none(backend, "renewable_update"),
         native_update_penalties=_penalty_set(backend),
         native_predict=_callable_or_none(backend, "native_predict"),
+        device_predict=_callable_or_none(backend, "device_predict"),
+        native_score=_callable_or_none(backend, "native_score"),
         native_design_matrix=_callable_or_none(backend, "native_design_matrix"),
         minimum_scalar=_callable_or_none(backend, "minimum_scalar"),
         sum_scalar=_callable_or_none(backend, "sum_scalar"),

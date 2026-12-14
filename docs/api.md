@@ -125,6 +125,14 @@ CUDA DLPack tensor：engine 在自己的 stream 上就地讀取（未展開的�
 extension 若未宣告 `device_predict="dlpack"`，傳入 CUDA tensor 會以
 `BackendUnavailableError` 明確拒絕，不會偷偷搬回 host。
 
+需要把預測留在 GPU 時，使用 `model.predict_device(X)`。這個介面只適用於
+`native_cuda` 與上述三種框架的 GPU 輸入，回傳同一框架、裝置、dtype 的一維向量。
+它把已提交的係數（含選用截距）傳至 GPU，以框架的矩陣向量運算投影，不下載
+整批資料或結果；因此浮點歸約順序與 `predict` 可能略有不同。PyTorch 結果不追蹤梯度。
+`model.score(X, y, sample_weight=None)` 亦支援此路徑，所有輸入須屬於同一框架
+與裝置，或全部為 host 資料；驗證與最終 R² 會同步純量。常數目標的完全預測
+得 1.0，否則得 0.0。權重必須為一維，且合計在運算精度下為有限正值。
+
 Renewable 更新使用上一批的係數與累積資訊矩陣。批次邊界與觀測順序因此是運算語意的一部分；不同分批、重排後的串流與一次性 `fit` 不保證逐位元相同。需要可重現續跑時，應固定 backend、dtype、批次切法、順序，並由 checkpoint 後接續相同的剩餘批次。
 
 具有 `.to_numpy()` 的 pandas 物件可輸入。若第一次訓練的 DataFrame 欄名全為字串，後續 DataFrame 的 `partial_fit` 與 `predict` 必須提供相同名稱及順序；未命名 NumPy/tensor 輸入仍按位置處理。名稱不符時不會自動重排，避免靜默產生錯誤預測。

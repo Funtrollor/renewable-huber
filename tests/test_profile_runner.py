@@ -387,6 +387,24 @@ class RequiredProfileEnforcementTests(unittest.TestCase):
         code, _ = self._run_with(runner.PROFILES["core"], self._suite("skip", "pass"))
         self.assertEqual(code, 0)
 
+    def test_requested_device_integration_cannot_be_missing_or_skipped(self) -> None:
+        for outcome, expected in (("skip", 2), ("missing", 2), ("pass", 0)):
+            with self.subTest(outcome=outcome):
+                suite = self._suite("pass", outcome)
+                if outcome != "missing":
+                    list(suite)[1].id = lambda: (
+                        "tests.test_dlpack_adapters.PyTorchDlpackIntegrationTests.test_cuda"
+                    )
+                with (
+                    mock.patch.object(runner, "build_suite", return_value=suite),
+                    mock.patch.object(runner, "unmet_requirements", return_value=[]),
+                ):
+                    code, _ = _quiet_main(["cuda", "--require-dlpack", "torch"])
+                self.assertEqual(code, expected)
+
+    def test_gpu_requirement_not_accepted_on_cpu_profile(self) -> None:
+        self.assertEqual(_quiet_main(["core", "--require-dlpack", "torch"])[0], 2)
+
     def test_an_empty_required_run_fails(self) -> None:
         code, message = self._run_with(runner.PROFILES["core"], self._suite())
         self.assertEqual(code, 2)

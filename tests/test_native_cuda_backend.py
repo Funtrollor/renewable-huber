@@ -11,7 +11,7 @@ import numpy as np
 from renewable_huber import RenewableHuberRegressor
 from renewable_huber.backends import resolve_backend
 from renewable_huber.backends.capabilities import capabilities_of
-from renewable_huber.exceptions import ValidationError
+from renewable_huber.exceptions import BackendContractError, ValidationError
 
 CORPUS_PATH = Path(__file__).parent / "golden" / "native_core_v1.json"
 V2_CORPUS_PATH = Path(__file__).parent / "golden" / "native_core_v2.json"
@@ -97,6 +97,40 @@ class NativeCudaDlpackTests(unittest.TestCase):
         )
         self.assertEqual(device.n_samples_seen_, host.n_samples_seen_)
         self.assertEqual(device._state.effective_weight, host._state.effective_weight)
+
+    def test_device_output_and_weighted_score_on_non_default_stream(self) -> None:
+        cp = self.cp
+        for fit_intercept in (True, False):
+            model = RenewableHuberRegressor(
+                backend="native_cuda", device="cuda", dtype="float32", fit_intercept=fit_intercept
+            ).fit(self.X, self.y)
+            weights = np.linspace(0, 2, len(self.y), dtype=np.float32)
+            with cp.cuda.Stream(non_blocking=True):
+                X, y = cp.asarray(self.X), cp.asarray(self.y)
+                result = model.predict_device(X)
+                self.assertIsInstance(result, cp.ndarray)
+                self.assertEqual(result.device, X.device)
+                np.testing.assert_allclose(result.get(), model.predict(X), atol=2e-5)
+                self.assertAlmostEqual(model.score(X, y), model.score(self.X, self.y), places=5)
+                self.assertAlmostEqual(
+                    model.score(X, y, cp.asarray(weights)),
+                    model.score(self.X, self.y, weights),
+                    places=5,
+                )
+                self.assertEqual(model.score(X, cp.full_like(y, 0.1)), 0.0)
+
+    def test_device_output_rejects_host_or_invalid_inputs(self) -> None:
+        model = RenewableHuberRegressor(backend="native_cuda", device="cuda", dtype="float32").fit(
+            self.X, self.y
+        )
+        with self.assertRaisesRegex(BackendContractError, "requires a CUDA tensor"):
+            model.predict_device(self.X)
+        with self.assertRaisesRegex(BackendContractError, "dtype must exactly match"):
+            model.predict_device(self.cp.asarray(self.X, dtype="float16"))
+        with self.assertRaisesRegex(ValidationError, "cannot mix"):
+            model.score(self.cp.asarray(self.X), self.y)
+        with self.assertRaisesRegex(ValidationError, "cannot mix"):
+            model.score(self.X, self.y, self.cp.ones_like(self.cp.asarray(self.y)))
 
     def test_dlpack_requires_exact_dtype_and_c_contiguity(self) -> None:
         wrong_dtype = RenewableHuberRegressor(backend="native_cuda", device="cuda", dtype="float64")
