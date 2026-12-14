@@ -334,6 +334,19 @@ class NativeCpuGoldenTests(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 self._replay_case(case)
 
+    def test_refined_l1_converges_like_numpy(self) -> None:
+        case = next(c for c in self.corpus["cases"] if c["id"] == "l1_stream_f64")
+        config = {**case["config"], "l1_refine": True}
+        native = self._new_model({**case, "config": config})
+        reference = RenewableHuberRegressor(**config)
+        for batch in case["batches"]:
+            self._partial_fit(reference, batch)
+            self._partial_fit(native, batch)
+            self.assertTrue(native.diagnostics_.converged)
+            np.testing.assert_allclose(
+                native.state_.coefficients, reference.state_.coefficients, atol=1e-7, rtol=1e-7
+            )
+
     def test_complete_v2_l1_corpus(self) -> None:
         corpus = json.loads(V2_CORPUS_PATH.read_text(encoding="utf-8"))
         for case in corpus["cases"]:

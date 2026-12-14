@@ -6,7 +6,7 @@
 use crate::engine::CudaEngine;
 use crate::types::{
     parse_penalty, tuning_flags, tuning_from_flags, CudaDtype, EngineTuning, UpdateConfig,
-    ENGINE_FLAG_CUDA_GRAPHS, ENGINE_FLAG_FAST_MATH, SUPPORTED_PENALTIES,
+    ENGINE_FLAG_CUDA_GRAPHS, ENGINE_FLAG_FAST_MATH, ENGINE_FLAG_L1_REFINE, SUPPORTED_PENALTIES,
 };
 use crate::validation::validate_update_config;
 use rh_core::Penalty;
@@ -68,10 +68,11 @@ fn tuning_flags_round_trip() {
     let tuning = EngineTuning {
         cuda_graphs: true,
         fast_math: true,
+        l1_refine: true,
     };
     assert_eq!(
         tuning_flags(tuning),
-        ENGINE_FLAG_CUDA_GRAPHS | ENGINE_FLAG_FAST_MATH
+        ENGINE_FLAG_CUDA_GRAPHS | ENGINE_FLAG_FAST_MATH | ENGINE_FLAG_L1_REFINE
     );
     assert_eq!(tuning_from_flags(tuning_flags(tuning)), tuning);
 }
@@ -85,6 +86,7 @@ fn fast_math_rejects_float64_before_cuda_initialization() {
         EngineTuning {
             cuda_graphs: false,
             fast_math: true,
+            l1_refine: false,
         },
     )
     .err()

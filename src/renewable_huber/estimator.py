@@ -43,8 +43,9 @@ class RenewableHuberRegressor:
     """Robust linear regression that can be updated one batch at a time.
 
     Parameters mirror :class:`~renewable_huber.config.EstimatorConfig`. The
-    estimator executes on NumPy, CuPy/CUDA, PyTorch, or TensorFlow tensors on
-    CPU/CUDA. TensorFlow is supported in its default eager-execution mode.
+    estimator supports NumPy, native Rust CPU, native CUDA, CuPy, PyTorch and
+    eager TensorFlow. Set ``l1_refine=True`` for a more conservative stopping
+    rule with ``penalty="l1"`` and ``dtype="float64"`` at tight tolerances.
 
     Notes
     -----
@@ -79,6 +80,7 @@ class RenewableHuberRegressor:
         n_jobs: int | None = None,
         cuda_graphs: bool = False,
         cuda_fast_math: bool = False,
+        l1_refine: bool = False,
     ) -> None:
         self.tau = tau
         self.penalty = penalty
@@ -94,6 +96,7 @@ class RenewableHuberRegressor:
         self.n_jobs = n_jobs
         self.cuda_graphs = cuda_graphs
         self.cuda_fast_math = cuda_fast_math
+        self.l1_refine = l1_refine
 
     def get_params(self, deep: bool = True) -> dict[str, object]:
         """Return constructor parameters, compatible with scikit-learn cloning."""
@@ -491,6 +494,7 @@ class RenewableHuberRegressor:
             n_jobs=self.n_jobs,
             cuda_graphs=self.cuda_graphs,
             cuda_fast_math=self.cuda_fast_math,
+            l1_refine=self.l1_refine,
         )
 
     @staticmethod
@@ -513,6 +517,7 @@ class RenewableHuberRegressor:
             n_jobs=native_threads,
             cuda_graphs=config.cuda_graphs,
             cuda_fast_math=config.cuda_fast_math,
+            l1_refine=config.l1_refine,
         )
 
     def _initial_backend(self, config: EstimatorConfig) -> ArrayBackend:

@@ -46,7 +46,8 @@ static_assert(RH_CUDA_MEMORY_DEVICE == 1, "memory code RH_CUDA_MEMORY_DEVICE dri
 
 static_assert(RH_CUDA_ENGINE_FLAG_CUDA_GRAPHS == 1u, "engine flag RH_CUDA_ENGINE_FLAG_CUDA_GRAPHS drifted from the contract manifest");
 static_assert(RH_CUDA_ENGINE_FLAG_FAST_MATH == 2u, "engine flag RH_CUDA_ENGINE_FLAG_FAST_MATH drifted from the contract manifest");
-static_assert(RH_CUDA_ENGINE_FLAG_KNOWN_MASK == 3u, "engine flag RH_CUDA_ENGINE_FLAG_KNOWN_MASK drifted from the contract manifest");
+static_assert(RH_CUDA_ENGINE_FLAG_L1_REFINE == 4u, "engine flag RH_CUDA_ENGINE_FLAG_L1_REFINE drifted from the contract manifest");
+static_assert(RH_CUDA_ENGINE_FLAG_KNOWN_MASK == 7u, "engine flag RH_CUDA_ENGINE_FLAG_KNOWN_MASK drifted from the contract manifest");
 
 static_assert(sizeof(RhCudaEngineOptions) == 32, "RhCudaEngineOptions size drifted from the contract manifest");
 static_assert(offsetof(RhCudaEngineOptions, abi_version) == 0, "RhCudaEngineOptions.abi_version offset drifted from the contract manifest");

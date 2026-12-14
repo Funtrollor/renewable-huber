@@ -98,6 +98,10 @@ void validate_options(const RhCudaEngineOptions* options) {
     if ((options->reserved0 & ~RH_CUDA_ENGINE_FLAG_KNOWN_MASK) != 0) {
         fail(RH_CUDA_STATUS_INVALID_ARGUMENT, "engine options contain unknown tuning flags");
     }
+    if ((options->reserved0 & RH_CUDA_ENGINE_FLAG_L1_REFINE) != 0 &&
+        options->dtype != RH_CUDA_DTYPE_FLOAT64) {
+        fail(RH_CUDA_STATUS_INVALID_ARGUMENT, "L1 refinement requires float64");
+    }
     if ((options->reserved0 & RH_CUDA_ENGINE_FLAG_FAST_MATH) != 0 &&
         options->dtype != RH_CUDA_DTYPE_FLOAT32) {
         fail(RH_CUDA_STATUS_INVALID_ARGUMENT, "fast math is supported only by float32 engines");

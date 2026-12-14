@@ -81,7 +81,9 @@ def _run_case(
         "description": description,
         "rtol": rtol,
         "atol": atol,
-        "config": model.get_params(),
+        # v1/v2 predate opt-in refinement. Their default trajectory and
+        # serialized parameter set are both frozen.
+        "config": {k: v for k, v in model.get_params().items() if k != "l1_refine"},
         "batches": batch_records,
         "probe_X": _array(probe_X),
         "expected": {

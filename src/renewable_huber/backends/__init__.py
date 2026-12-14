@@ -15,6 +15,7 @@ def resolve_backend(
     n_jobs: int | None = None,
     cuda_graphs: bool = False,
     cuda_fast_math: bool = False,
+    l1_refine: bool = False,
 ) -> ArrayBackend:
     """Return an installed backend for the requested stable API name.
 
@@ -41,7 +42,7 @@ def resolve_backend(
             raise BackendUnavailableError("backend='native_cpu' requires device='cpu'")
         from .native_cpu_backend import NativeCpuBackend
 
-        return NativeCpuBackend(dtype, n_threads=n_jobs)
+        return NativeCpuBackend(dtype, n_threads=n_jobs, l1_refine=l1_refine)
     if name == "cupy":
         if device == "cpu":
             raise BackendUnavailableError("backend='cupy' requires a CUDA device")
@@ -57,6 +58,7 @@ def resolve_backend(
             dtype,
             cuda_graphs=cuda_graphs,
             cuda_fast_math=cuda_fast_math,
+            l1_refine=l1_refine,
         )
     if name == "torch":
         from .torch_backend import TorchBackend

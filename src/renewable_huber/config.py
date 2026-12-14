@@ -46,6 +46,7 @@ class EstimatorConfig:
     n_jobs: int | None = None
     cuda_graphs: bool = False
     cuda_fast_math: bool = False
+    l1_refine: bool = False
 
     def validate(self) -> None:
         if not _is_finite_real(self.tau) or self.tau <= 0:
@@ -93,6 +94,10 @@ class EstimatorConfig:
             raise ValidationError("cuda_graphs must be a boolean")
         if not isinstance(self.cuda_fast_math, bool):
             raise ValidationError("cuda_fast_math must be a boolean")
+        if not isinstance(self.l1_refine, bool):
+            raise ValidationError("l1_refine must be a boolean")
+        if self.l1_refine and (self.penalty != "l1" or self.dtype != "float64"):
+            raise ValidationError("l1_refine requires penalty='l1' and dtype='float64'")
         if self.cuda_fast_math and self.backend == "native_cuda" and self.dtype != "float32":
             raise ValidationError("cuda_fast_math requires dtype='float32'")
 

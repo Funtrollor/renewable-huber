@@ -253,6 +253,46 @@ class NativeCudaGoldenTests(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 self._replay_case(case)
 
+    def test_refined_l1_converges_like_numpy(self) -> None:
+        case = next(c for c in self.corpus["cases"] if c["id"] == "l1_stream_f64")
+        config = {**case["config"], "l1_refine": True}
+        for graphs in (False, True):
+            native = self._new_model({**case, "config": {**config, "cuda_graphs": graphs}})
+            reference = RenewableHuberRegressor(**config)
+            for batch in case["batches"]:
+                self._partial_fit(reference, batch)
+                self._partial_fit(native, batch)
+                self.assertTrue(native.diagnostics_.converged)
+                np.testing.assert_allclose(
+                    native.state_.coefficients, reference.state_.coefficients, atol=1e-7, rtol=1e-7
+                )
+
+    def test_weighted_gram_resumes_exactly_in_both_product_paths(self) -> None:
+        rng = np.random.default_rng(2947)
+        for dtype in ("float32", "float64"):
+            for p in (3, 192):
+                with self.subTest(dtype=dtype, features=p), TemporaryDirectory() as d:
+                    model = RenewableHuberRegressor(backend="native_cuda", dtype=dtype)
+                    batch = (
+                        rng.normal(size=(512, p)).astype(dtype),
+                        rng.normal(size=512).astype(dtype),
+                    )
+                    weights = rng.uniform(0.2, 2.5, size=512).astype(dtype)
+                    model.partial_fit(*batch, sample_weight=weights)
+                    info = model.state_.information
+                    np.testing.assert_array_equal(info, info.T)
+                    path = Path(d) / "weighted.npz"
+                    model.save(path)
+                    resumed = RenewableHuberRegressor.load(path)
+                    for engine in (model, resumed):
+                        engine.partial_fit(*batch, sample_weight=weights)
+                    np.testing.assert_array_equal(
+                        model.state_.information, resumed.state_.information
+                    )
+                    np.testing.assert_array_equal(
+                        model.state_.coefficients, resumed.state_.coefficients
+                    )
+
     def test_complete_v2_l1_corpus(self) -> None:
         corpus = json.loads(V2_CORPUS_PATH.read_text(encoding="utf-8"))
         for case in corpus["cases"]:

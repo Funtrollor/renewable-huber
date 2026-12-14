@@ -39,7 +39,9 @@ class NativeCpuBackend(NativeEngineBackend):
     _EXTENSION_LABEL = "native CPU"
     _ENGINE_INIT_ERROR = "The native CPU engine could not initialize"
 
-    def __init__(self, dtype: str = "float64", *, n_threads: int | None = None) -> None:
+    def __init__(
+        self, dtype: str = "float64", *, n_threads: int | None = None, l1_refine: bool = False
+    ) -> None:
         super().__init__(dtype)
         try:
             from renewable_huber import _native_cpu
@@ -56,6 +58,9 @@ class NativeCpuBackend(NativeEngineBackend):
                 "The native CPU extension did not provide compatible version metadata"
             ) from error
         self._verify_version(version)
+        if l1_refine and version.get("supports_l1_refine") is not True:
+            raise BackendUnavailableError("The native CPU extension does not support l1_refine")
+        self._l1_refine = l1_refine
         self.supports_implicit_intercept = version.get("implicit_intercept") is True
 
         self._native_module = _native_cpu
@@ -76,6 +81,7 @@ class NativeCpuBackend(NativeEngineBackend):
             self.dtype.name,
             n_parameters,
             n_threads=self._requested_n_threads,
+            **({"l1_refine": True} if self._l1_refine else {}),
         )
 
     def renewable_update(

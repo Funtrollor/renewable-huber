@@ -206,6 +206,8 @@ SolveOutcome solve_l1(
     outcome.objective = evaluated[0].objective;
     const T* residual = rounds.residual<T>(rows, 0);
     double phi = 1.0;
+    const bool refine = (engine->enabled_flags & RH_CUDA_ENGINE_FLAG_L1_REFINE) != 0;
+    bool refining = false;
 
     for (int iteration = 1; iteration <= static_cast<int>(config->max_iter); ++iteration) {
         compute_l1_gradient<T>(
@@ -267,6 +269,20 @@ SolveOutcome solve_l1(
         outcome.residual = residual;
         outcome.objective = evaluated[accepted].objective;
         outcome.iterations = iteration;
+        if (refine) {
+            const double size = evaluated[accepted].difference_norm;
+            const double scale = 1.0 + evaluated[accepted].beta_norm;
+            if (std::max(1.0, phi) * size <= config->tolerance * scale) {
+                outcome.converged = true;
+                return outcome;
+            }
+            if (refining) continue;
+            if (size <= 1.0e-4 * scale) {
+                phi *= 2.0;
+                refining = true;
+                continue;
+            }
+        }
         phi = std::max(phi * 0.5, 1.0e-8);
         if (evaluated[accepted].difference_norm <=
             config->tolerance * (1.0 + evaluated[accepted].beta_norm)) {

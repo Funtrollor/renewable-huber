@@ -79,7 +79,7 @@ def _install_phase_ranges() -> None:
 
     estimator = RenewableHuberRegressor
     estimator._prepare_batch = ranged("prepare", estimator._prepare_batch)  # type: ignore[method-assign]
-    estimator._run_update = staticmethod(ranged("update", estimator._run_update))  # type: ignore[method-assign]
+    estimator._run_update = ranged("update", estimator._run_update)  # type: ignore[method-assign]
     estimator._commit = ranged("commit", estimator._commit)  # type: ignore[method-assign]
 
 

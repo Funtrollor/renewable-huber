@@ -33,6 +33,7 @@ pub struct CpuEngine<T: CpuScalar, S: DenseSolver<T> = NalgebraSolver> {
     // A small design can stay hot through all Newton and line-search rounds.
     // Larger matrices must never grow this bounded per-engine buffer.
     small_design: Vec<T>,
+    l1_refine: bool,
     marker: PhantomData<T>,
 }
 
@@ -48,8 +49,14 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
             solver,
             workspace: Workspace::default(),
             small_design: Vec::new(),
+            l1_refine: false,
             marker: PhantomData,
         }
+    }
+
+    /// Stabilize late proximal steps without changing the legacy default.
+    pub fn set_l1_refine(&mut self, value: bool) {
+        self.l1_refine = value;
     }
 
     /// Process exactly one batch and return the complete next state.
@@ -89,7 +96,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         if entries <= (1024 * 1024) / std::mem::size_of::<T>() {
             let mut expanded = std::mem::take(&mut self.small_design);
             expanded.clear();
-            expanded.reserve(entries);
+            expanded.reserve_exact(entries);
             for row in batch.x_design.chunks_exact(state.n_features_in) {
                 expanded.extend_from_slice(row);
                 expanded.push(T::one());
@@ -102,6 +109,8 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
                 state,
                 config,
             );
+            // Retain scratch capacity only, not a logical copy of the batch.
+            expanded.clear();
             self.small_design = expanded;
             return result;
         }
@@ -338,6 +347,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
             smooth_objective(batch, &beta, state, config, n_total, &mut self.workspace)?;
         let tolerance = scalar_from_f64::<T>(config.tolerance)?;
         let mut phi = 1.0_f64;
+        let mut refining = false;
 
         for iteration in 1..=config.max_iter {
             gradient_from_current_residual(
@@ -409,6 +419,29 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
 
             beta.copy_from_slice(&self.workspace.candidate);
             objective = candidate_objective;
+            if self.l1_refine {
+                let size = norm(&self.workspace.difference)
+                    .to_f64()
+                    .ok_or(CoreError::ScalarConversion)?;
+                let scale = 1.0 + norm(&beta).to_f64().ok_or(CoreError::ScalarConversion)?;
+                if phi.max(1.0) * size <= config.tolerance * scale {
+                    return Ok(SolverResult {
+                        coefficients: beta,
+                        iterations: iteration,
+                        converged: true,
+                        smooth_objective: objective,
+                        used_minimum_norm_fallback: false,
+                    });
+                }
+                if refining {
+                    continue;
+                }
+                if size <= 1.0e-4 * scale {
+                    phi *= 2.0;
+                    refining = true;
+                    continue;
+                }
+            }
             phi = (phi * 0.5).max(1.0e-8);
             if norm(&self.workspace.difference) <= tolerance * (T::one() + norm(&beta)) {
                 return Ok(SolverResult {

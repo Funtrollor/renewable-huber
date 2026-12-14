@@ -228,6 +228,8 @@ jobs:
         env:
           TF_CPP_MIN_LOG_LEVEL: "2"
         run: python scripts/run_test_profile.py optional-cpu --verbose
+      - name: Compare weighted fits with an independent SciPy solver
+        run: python scripts/validate_statistics.py --backend numpy --trials 4 --batches 100
 
   package-smoke:
     name: Wheel and sdist smoke tests

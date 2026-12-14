@@ -358,6 +358,7 @@ def _solve_l1(
         batch_weight=batch_weight,
     )
     phi = 1.0
+    refining = False
 
     for iteration in range(1, config.max_iter + 1):
         gradient = _gradient(
@@ -397,6 +398,20 @@ def _solve_l1(
 
         beta = candidate
         smooth_objective = candidate_smooth
+        if config.l1_refine:
+            # Absolute line-search slack can dominate the objective decrease
+            # near a solution. Stop doubling the step in that region and
+            # check both the actual step and the proximal gradient mapping.
+            size = backend.norm(difference)
+            scale = 1.0 + backend.norm(beta)
+            if max(1.0, phi) * size <= config.tol * scale:
+                return beta, iteration, True, smooth_objective
+            if refining:
+                continue
+            if size <= 1e-4 * scale:
+                phi *= 2.0
+                refining = True
+                continue
         phi = max(phi * 0.5, 1e-8)
         if backend.norm(difference) <= config.tol * (1.0 + backend.norm(beta)):
             return beta, iteration, True, smooth_objective

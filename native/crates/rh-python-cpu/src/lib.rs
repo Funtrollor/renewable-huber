@@ -140,11 +140,23 @@ struct NativeCpuEngine {
 #[pymethods]
 impl NativeCpuEngine {
     #[new]
-    #[pyo3(signature = (dtype, n_parameters, n_threads=None))]
-    fn new(dtype: &str, n_parameters: usize, n_threads: Option<i64>) -> PyResult<Self> {
+    #[pyo3(signature = (dtype, n_parameters, n_threads=None, *, l1_refine=false))]
+    fn new(
+        dtype: &str,
+        n_parameters: usize,
+        n_threads: Option<i64>,
+        l1_refine: bool,
+    ) -> PyResult<Self> {
+        if l1_refine && dtype != "float64" {
+            return Err(PyValueError::new_err("l1_refine requires float64"));
+        }
         let inner = match dtype {
             "float32" => TypedEngine::Float32(EngineData::new(n_parameters)?),
-            "float64" => TypedEngine::Float64(EngineData::new(n_parameters)?),
+            "float64" => {
+                let mut data = EngineData::new(n_parameters)?;
+                data.engine.set_l1_refine(l1_refine);
+                TypedEngine::Float64(data)
+            }
             _ => {
                 return Err(PyValueError::new_err(
                     "dtype must be exactly 'float32' or 'float64'",
@@ -365,6 +377,7 @@ fn version<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
     result.set_item("parallel_threads", rayon::current_num_threads())?;
     result.set_item("supports_engine_thread_pool", true)?;
     result.set_item("implicit_intercept", true)?;
+    result.set_item("supports_l1_refine", true)?;
     result.set_item("engine_thread_pool_default", "global")?;
     result.set_item("strict_dtypes", ("float32", "float64"))?;
     Ok(result)

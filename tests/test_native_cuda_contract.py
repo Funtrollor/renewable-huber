@@ -135,7 +135,7 @@ class CHeaderContractTests(_ContractTestCase):
                 self.HEADER,
             )
         )
-        self.assert_found(len(flags), 2, "single-bit engine flag defines", HEADER_PATH)
+        self.assert_found(len(flags), 3, "single-bit engine flag defines", HEADER_PATH)
         for name, shift in flags.items():
             self.assertEqual(1 << int(shift), MANIFEST["engine_flags"][name])
 
@@ -275,9 +275,10 @@ class CppMirrorTests(_ContractTestCase):
             ("RH_CUDA_DTYPE_", "dtype_codes", "dtype code"),
             ("RH_CUDA_PENALTY_", "penalty_codes", "penalty code"),
             ("RH_CUDA_MEMORY_", "memory_codes", "memory code"),
+            ("RH_CUDA_ENGINE_FLAG_", "engine_flags", "engine flag"),
         ):
             found = dict(
-                re.findall(rf"static_assert\(({prefix}\w+) == (\d+), \"{label} ", self.SOURCE)
+                re.findall(rf"static_assert\(({prefix}\w+) == (\d+)u?, \"{label} ", self.SOURCE)
             )
             self.assert_found(
                 len(found), len(MANIFEST[group]), f"{group} assertions", CPP_MIRROR_PATH
