@@ -182,6 +182,49 @@ class CHeaderContractTests(_ContractTestCase):
                 self.assertIn("n_features_in", comment)
                 self.assertIn("n_parameters", comment)
 
+    def test_c_and_rust_function_signatures_match_the_manifest(self) -> None:
+        """Pin return type, parameter order, pointer depth and mutability."""
+        expected = MANIFEST["signatures"]
+        self.assertEqual(list(expected), MANIFEST["functions"])
+        self.assertIn("typedef int32_t RhCudaStatus;", self.HEADER)
+        c_functions = re.findall(
+            r"^RH_CUDA_API\s+([^(\n]+?)\s+(rh_cuda_\w+)\(([^)]*)\);",
+            self.HEADER,
+            re.MULTILINE,
+        )
+        self.assert_found(len(c_functions), len(expected), "C signatures", HEADER_PATH)
+        for result, name, params in c_functions:
+            arguments = (
+                []
+                if params == "void"
+                else [re.sub(r"\s+\w+$", "", arg.strip()) for arg in params.split(",")]
+            )
+            self.assertEqual([result, *arguments], expected[name], name)
+
+        rust = RUST_MIRROR_PATH.read_text(encoding="utf-8")
+        block = re.search(r'extern "C"\s*\{([^}]+)\}', rust)
+        assert block is not None
+        declarations = re.findall(r"pub fn (rh_cuda_\w+)\(([^)]*)\)\s*->\s*([^;]+);", block[1])
+        self.assert_found(len(declarations), len(expected), "Rust signatures", RUST_MIRROR_PATH)
+        self.assertEqual(sorted(name for name, _, _ in declarations), sorted(expected))
+
+        def rust_type(c_type: str) -> str:
+            if c_type.endswith("*"):
+                if c_type.startswith("const "):
+                    return "*const " + rust_type(c_type[6:-1])
+                return "*mut " + rust_type(c_type[:-1])
+            return {
+                "RhCudaStatus": "i32",
+                "uint32_t": "u32",
+                "int32_t": "i32",
+                "char": "c_char",
+                "uintptr_t": "usize",
+            }.get(c_type, c_type)
+
+        for name, params, result in declarations:
+            arguments = [arg.split(":")[1].strip() for arg in params.split(",") if arg.strip()]
+            self.assertEqual([result, *arguments], list(map(rust_type, expected[name])), name)
+
 
 class CppMirrorTests(_ContractTestCase):
     SOURCE = CPP_MIRROR_PATH.read_text(encoding="utf-8")
