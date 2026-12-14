@@ -114,13 +114,20 @@ impl<T: Scalar> State<T> {
     }
 
     pub fn validate(&self) -> Result<(), CoreError> {
-        let n_parameters = self.n_parameters();
+        let n_parameters = self
+            .n_features_in
+            .checked_add(usize::from(self.fit_intercept))
+            .ok_or(CoreError::SizeOverflow)?;
         if self.coefficients.len() != n_parameters {
             return Err(CoreError::InvalidState(
                 "coefficient shape does not match feature metadata",
             ));
         }
-        if self.information.len() != n_parameters * n_parameters {
+        if self.information.len()
+            != n_parameters
+                .checked_mul(n_parameters)
+                .ok_or(CoreError::SizeOverflow)?
+        {
             return Err(CoreError::InvalidState(
                 "information shape does not match feature metadata",
             ));
@@ -165,12 +172,32 @@ pub struct BatchView<'a, T: Scalar> {
 
 impl<'a, T: Scalar> BatchView<'a, T> {
     pub fn validate(&self, state: &State<T>) -> Result<(), CoreError> {
+        self.validate_width(state.n_parameters())
+    }
+
+    /// Raw feature batches have a physical stride one smaller than the
+    /// logical parameter count. Only the explicit intercept entry uses this.
+    pub fn validate_features(&self, state: &State<T>) -> Result<(), CoreError> {
+        if !state.fit_intercept || state.n_features_in == 0 {
+            return Err(CoreError::InvalidBatch(
+                "implicit intercept requires features and a bias",
+            ));
+        }
+        self.validate_width(state.n_features_in)
+    }
+
+    /// The original row stride, after validation and logical width expansion.
+    pub fn row_stride(&self) -> usize {
+        self.x_design.len() / self.n_rows
+    }
+
+    fn validate_width(&self, expected_width: usize) -> Result<(), CoreError> {
         if self.n_rows == 0 {
             return Err(CoreError::InvalidBatch(
                 "batch must contain at least one row",
             ));
         }
-        if self.n_parameters != state.n_parameters() {
+        if self.n_parameters != expected_width {
             return Err(CoreError::InvalidBatch(
                 "design width does not match state parameters",
             ));

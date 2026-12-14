@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyModule};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use rh_core::{BatchView, CoreError, Diagnostics, Penalty, State, UpdateConfig};
-use rh_cpu::{predict, CpuEngine, CpuScalar};
+use rh_cpu::{predict_layout, CpuEngine, CpuScalar};
 
 const ABI_VERSION: u32 = 1;
 const PYTHON_API_VERSION: u32 = 2;
@@ -242,6 +242,7 @@ impl NativeCpuEngine {
         max_iter,
         tol,
         ridge,
+        *, implicit_intercept=false,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn update<'py>(
@@ -260,6 +261,7 @@ impl NativeCpuEngine {
         max_iter: i64,
         tol: f64,
         ridge: f64,
+        implicit_intercept: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
         if n_features_in < 1 {
             return Err(PyValueError::new_err("n_features_in must be positive"));
@@ -296,6 +298,7 @@ impl NativeCpuEngine {
                 batch_weight,
                 n_features_in as usize,
                 fit_intercept,
+                implicit_intercept,
                 config,
             ),
             TypedEngine::Float64(engine) => update_typed(
@@ -308,15 +311,18 @@ impl NativeCpuEngine {
                 batch_weight,
                 n_features_in as usize,
                 fit_intercept,
+                implicit_intercept,
                 config,
             ),
         }
     }
 
+    #[pyo3(signature = (x_design, *, implicit_intercept=false))]
     fn predict<'py>(
         &mut self,
         py: Python<'py>,
         x_design: &Bound<'py, PyAny>,
+        implicit_intercept: bool,
     ) -> PyResult<Py<PyAny>> {
         let Self {
             inner,
@@ -324,14 +330,18 @@ impl NativeCpuEngine {
         } = self;
         match inner {
             TypedEngine::Float32(engine) => {
-                Ok(predict_typed(py, execution_pool, engine, x_design)?
-                    .into_any()
-                    .unbind())
+                Ok(
+                    predict_typed(py, execution_pool, engine, x_design, implicit_intercept)?
+                        .into_any()
+                        .unbind(),
+                )
             }
             TypedEngine::Float64(engine) => {
-                Ok(predict_typed(py, execution_pool, engine, x_design)?
-                    .into_any()
-                    .unbind())
+                Ok(
+                    predict_typed(py, execution_pool, engine, x_design, implicit_intercept)?
+                        .into_any()
+                        .unbind(),
+                )
             }
         }
     }
@@ -354,6 +364,7 @@ fn version<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
     result.set_item("parallel_provider", "rayon")?;
     result.set_item("parallel_threads", rayon::current_num_threads())?;
     result.set_item("supports_engine_thread_pool", true)?;
+    result.set_item("implicit_intercept", true)?;
     result.set_item("engine_thread_pool_default", "global")?;
     result.set_item("strict_dtypes", ("float32", "float64"))?;
     Ok(result)
@@ -425,6 +436,7 @@ fn update_typed<'py, T: CpuScalar + numpy::Element>(
     batch_weight: f64,
     n_features_in: usize,
     fit_intercept: bool,
+    implicit_intercept: bool,
     config: UpdateConfig,
 ) -> PyResult<Bound<'py, PyDict>> {
     let x_design = readonly_matrix::<T>(x_design, "X_design")?;
@@ -452,9 +464,15 @@ fn update_typed<'py, T: CpuScalar + numpy::Element>(
         sample_weight: weight_values,
         batch_weight,
     };
-    let transition = match py
-        .detach(|| execution_pool.install(|| engine.engine.update(batch, &state, config)))
-    {
+    let transition = match py.detach(|| {
+        execution_pool.install(|| {
+            if implicit_intercept {
+                engine.engine.update_features(batch, &state, config)
+            } else {
+                engine.engine.update(batch, &state, config)
+            }
+        })
+    }) {
         Ok(transition) => transition,
         Err(error) => {
             engine.replace_state(state);
@@ -473,13 +491,21 @@ fn predict_typed<'py, T: CpuScalar + numpy::Element>(
     execution_pool: &ExecutionPool,
     engine: &mut EngineData<T>,
     x_design: &Bound<'py, PyAny>,
+    implicit_intercept: bool,
 ) -> PyResult<Bound<'py, PyArray1<T>>> {
     let x_design = readonly_matrix::<T>(x_design, "X_design")?;
     let x_values = contiguous_matrix(&x_design.0, "X_design")?;
     let values = py
         .detach(|| {
-            execution_pool
-                .install(|| predict(x_values, x_design.1, x_design.2, &engine.coefficients))
+            execution_pool.install(|| {
+                predict_layout(
+                    x_values,
+                    x_design.1,
+                    x_design.2,
+                    &engine.coefficients,
+                    implicit_intercept,
+                )
+            })
         })
         .map_err(to_py_error)?;
     Ok(values.into_pyarray(py))

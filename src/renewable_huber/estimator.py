@@ -30,7 +30,7 @@ from .state import RenewableHuberState
 class _PreparedBatch:
     """Everything one validated batch contributes to the state transition."""
 
-    design: Any
+    features: Any
     target: Any
     weights: Any | None
     batch_weight: float
@@ -439,7 +439,7 @@ class RenewableHuberRegressor:
             )
 
         return _PreparedBatch(
-            design=self._design_matrix(X_array, backend=backend),
+            features=X_array,
             target=y_array,
             weights=weights,
             batch_weight=batch_weight,
@@ -547,8 +547,8 @@ class RenewableHuberRegressor:
             return backend, False
         self._auto_cpu_pending = False
         decision = select_cpu_backend(
-            samples=int(prepared.design.shape[0]),
-            parameters=int(prepared.design.shape[1]),
+            samples=int(prepared.features.shape[0]),
+            parameters=int(prepared.state.coefficients.shape[0]),
             dtype=config.dtype,
             penalty=config.penalty,
             n_threads=config.resolved_n_jobs(),
@@ -583,12 +583,13 @@ class RenewableHuberRegressor:
         self.auto_dispatch_ = record
         return False
 
-    @staticmethod
     def _run_update(
-        backend: ArrayBackend, config: EstimatorConfig, prepared: _PreparedBatch
+        self, backend: ArrayBackend, config: EstimatorConfig, prepared: _PreparedBatch
     ) -> tuple[RenewableHuberState, UpdateDiagnostics]:
+        # The validated data is backend-independent on CPU. Materialize any
+        # intercept only after auto dispatch (and again if a retry needs it).
         return renewable_update(
-            prepared.design,
+            self._design_matrix(prepared.features, backend=backend),
             prepared.target,
             prepared.state,
             config,
@@ -610,9 +611,12 @@ class RenewableHuberRegressor:
         # A backend that owns the design matrix (native CUDA) receives the raw
         # features for both updates and predictions and appends the intercept
         # on device; widening a CUDA DLPack tensor here would need an implicit
-        # device-to-host copy. Every other backend gets the expanded matrix.
+        # device-to-host copy. A capable CPU engine consumes the same validated
+        # features with a virtual unit column; older engines use the full design.
         if backend is not None:
             capabilities = capabilities_of(backend)
+            if capabilities.implicit_intercept:
+                return X
             if capabilities.native_design_matrix is not None:
                 return capabilities.native_design_matrix(X, fit_intercept=self.fit_intercept)
         if self.fit_intercept:

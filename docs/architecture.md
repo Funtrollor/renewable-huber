@@ -31,6 +31,13 @@ RenewableHuberRegressor
 
 ## Backend 邊界
 
+CPU dispatch 先保留驗證過的原始特徵和邏輯參數寬度，由最後選定的 backend
+決定是否 materialize 截距。新版 Rust CPU 宣告 `implicit_intercept` 後，
+預測、殘差與梯度直接讀取原始列；Gram 只在每個 worker 的至多 256 列
+區塊補上常數 1。SIMD 尾端及 GEMM 的累加順序與原先完整矩陣相同。
+未宣告此能力的舊 CPU extension、NumPy 及 auto 的失敗重試仍使用展開矩陣。
+Rust 的 `update`／`predict` 預設仍要求完整設計矩陣，必須顯式選用新佈局。
+
 `core` 不直接 import pandas、scikit-learn、CuPy、PyTorch 或 TensorFlow，而是使用 portable backend 提供的陣列運算、線性方程解法與 scalar conversion。CuPy 可額外提供融合的 CUDA C++ Huber／score／curvature kernel；若 NVRTC 不可用，會回退至共用 CuPy 表達式而不改變 API。Native backends 不假裝成逐項陣列 API；它們以 `capabilities_of()` 宣告 whole-batch update、threading 或 CUDA features，由 estimator 在單一委派邊界呼叫 resident engine。
 
 Backend 只在第一次 `fit`／`partial_fit` 時解析：

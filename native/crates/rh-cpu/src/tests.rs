@@ -533,3 +533,20 @@ fn dot_lanes_cover_every_length_and_stop_at_the_shorter_slice() {
     }
     assert_eq!(dot::<f64>(&[], &[1.0]), 0.0);
 }
+
+#[test]
+fn virtual_intercept_matches_explicit_at_every_simd_boundary() {
+    for width in 1..=260 {
+        let mut expanded = (0..width)
+            .map(|i| ((i * 17) % 29) as f64 / 13.0 - 1.0)
+            .collect::<Vec<_>>();
+        let beta = (0..=width)
+            .map(|i| ((i * 23) % 19) as f64 / 11.0 - 0.4)
+            .collect::<Vec<_>>();
+        expanded.push(1.0);
+        let projected = crate::predict_layout(&expanded[..width], 1, width, &beta, true).unwrap();
+        assert_eq!(projected[0].to_bits(), dot(&expanded, &beta).to_bits());
+    }
+    assert!(crate::predict_layout::<f32>(&[], 2, 0, &[1.0], true).is_err());
+    assert!(crate::predict_layout::<f32>(&[1.0], 1, 1, &[1.0], true).is_err());
+}

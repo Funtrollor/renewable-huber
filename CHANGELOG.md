@@ -28,6 +28,9 @@ stabilised.
 
 ### Changed
 
+- The Rust CPU plugin reads contiguous raw features without copying the
+  complete batch to append a column of ones. Only bounded Gram blocks are
+  expanded. Older extensions and auto fallback retain the original layout.
 - The author is now named as LI, CHIN-KAI in `CITATION.cff`, the `authors`
   field of all three packages' metadata, the `NOTICE` copyright line (root and
   both native packages) and the documentation site footer. Repository URLs

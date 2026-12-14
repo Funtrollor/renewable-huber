@@ -79,7 +79,9 @@ fn accumulate_gram<T: CpuScalar>(
     output: &mut [T],
 ) -> Result<(), CoreError> {
     let p = batch.n_parameters;
-    let chunk_rows = (scratch.len() / p).min(GRAM_ROW_CHUNK);
+    let stride = batch.row_stride();
+    let implicit = stride != p;
+    let chunk_rows = (scratch.len() / p / if implicit { 2 } else { 1 }).min(GRAM_ROW_CHUNK);
     if row_start == row_end {
         output.fill(T::zero());
         return Ok(());
@@ -92,8 +94,21 @@ fn accumulate_gram<T: CpuScalar>(
     let mut chunk_start = row_start;
     while chunk_start < row_end {
         let chunk_end = (chunk_start + chunk_rows).min(row_end);
-        let input = &batch.x_design[chunk_start * p..chunk_end * p];
-        let weighted = &mut scratch[..(chunk_end - chunk_start) * p];
+        let raw = &batch.x_design[chunk_start * stride..chunk_end * stride];
+        let length = (chunk_end - chunk_start) * p;
+        let (weighted, extra) = scratch.split_at_mut(length);
+        // Only this worker-local cache block needs a real column of ones.
+        // GEMM sees exactly the same shape and row order as the expanded path.
+        let input = if implicit {
+            let expanded = &mut extra[..length];
+            for (src, dst) in raw.chunks_exact(stride).zip(expanded.chunks_exact_mut(p)) {
+                dst[..stride].copy_from_slice(src);
+                dst[stride] = T::one();
+            }
+            &expanded[..]
+        } else {
+            raw
+        };
         for (offset, (input_row, weighted_row)) in input
             .chunks_exact(p)
             .zip(weighted.chunks_exact_mut(p))
@@ -205,6 +220,7 @@ pub(crate) fn gradient_from_score<T: CpuScalar>(
     workspace: &mut Workspace<T>,
 ) -> Result<(), CoreError> {
     let p = batch.n_parameters;
+    let stride = batch.row_stride();
     for (delta, (beta_value, state_value)) in workspace
         .delta
         .iter_mut()
@@ -221,9 +237,16 @@ pub(crate) fn gradient_from_score<T: CpuScalar>(
         // matrix at a stride of `p`, which was measurably slower than NumPy's
         // BLAS path for the reference-sized micro-batches.
         workspace.gradient.fill(T::zero());
-        for (row, score) in batch.x_design.chunks_exact(p).zip(workspace.score.iter()) {
+        for (row, score) in batch
+            .x_design
+            .chunks_exact(stride)
+            .zip(workspace.score.iter())
+        {
             for (gradient, value) in workspace.gradient.iter_mut().zip(row.iter()) {
                 *gradient += *value * *score;
+            }
+            if stride < p {
+                workspace.gradient[stride] += *score;
             }
         }
     } else if config.penalty == Penalty::L1 || prefer_row_chunk_gradient::<T>(p) {
@@ -250,10 +273,13 @@ pub(crate) fn gradient_from_score<T: CpuScalar>(
                 let row_start = worker * rows_per_worker;
                 let row_end = (row_start + rows_per_worker).min(batch.n_rows);
                 for row_index in row_start..row_end {
-                    let row = &batch.x_design[row_index * p..(row_index + 1) * p];
+                    let row = &batch.x_design[row_index * stride..(row_index + 1) * stride];
                     let score = workspace.score[row_index];
                     for (sum, value) in local.iter_mut().zip(row.iter()) {
                         *sum += *value * score;
+                    }
+                    if stride < p {
+                        local[stride] += score;
                     }
                 }
                 partial.copy_from_slice(&local);
@@ -273,9 +299,16 @@ pub(crate) fn gradient_from_score<T: CpuScalar>(
             .par_iter_mut()
             .enumerate()
             .for_each(|(parameter, current)| {
+                if parameter == stride {
+                    *current = workspace
+                        .score
+                        .iter()
+                        .fold(T::zero(), |sum, score| sum + *score);
+                    return;
+                }
                 *current = batch
                     .x_design
-                    .chunks_exact(p)
+                    .chunks_exact(stride)
                     .zip(workspace.score.iter())
                     .fold(T::zero(), |sum, (row, score)| sum + row[parameter] * *score);
             });

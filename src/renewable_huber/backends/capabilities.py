@@ -67,6 +67,8 @@ class BackendCapabilities:
     #: Whether ``xp.empty_like`` yields a workspace the portable solver can
     #: reuse across its elementwise passes.
     elementwise_workspace: bool = False
+    #: Consume an unexpanded feature matrix and logically append a unit column.
+    implicit_intercept: bool = False
 
 
 def _callable_or_none(backend: Any, name: str) -> Callable[..., Any] | None:
@@ -111,6 +113,7 @@ def _probe(backend: Any) -> BackendCapabilities:
         read_n_jobs=_reader(backend, "effective_n_jobs"),
         read_cuda_features=_reader(backend, "cuda_features"),
         elementwise_workspace=bool(getattr(backend, "supports_elementwise_workspace", False)),
+        implicit_intercept=getattr(backend, "supports_implicit_intercept", False) is True,
     )
 
 

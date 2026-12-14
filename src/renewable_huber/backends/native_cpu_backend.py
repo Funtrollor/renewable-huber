@@ -56,6 +56,7 @@ class NativeCpuBackend(NativeEngineBackend):
                 "The native CPU extension did not provide compatible version metadata"
             ) from error
         self._verify_version(version)
+        self.supports_implicit_intercept = version.get("implicit_intercept") is True
 
         self._native_module = _native_cpu
         self._requested_n_threads = n_threads
@@ -89,7 +90,8 @@ class NativeCpuBackend(NativeEngineBackend):
     ) -> tuple[RenewableHuberState, UpdateDiagnostics]:
         """Run one complete update without returning to the Python solver loop."""
 
-        self.restore_native_state(state, n_parameters=int(X.shape[1]))
+        self.restore_native_state(state)
+        layout = self._layout(X, state)
         weights = (
             None if sample_weight is None else np.ascontiguousarray(sample_weight, dtype=self.dtype)
         )
@@ -108,13 +110,25 @@ class NativeCpuBackend(NativeEngineBackend):
                 max_iter=int(config.max_iter),
                 tol=float(config.tol),
                 ridge=float(config.ridge),
+                **layout,
             )
         return self._adopt_result(result, state)
+
+    def _layout(self, X: np.ndarray, state: RenewableHuberState) -> dict[str, bool]:
+        if (
+            self.supports_implicit_intercept
+            and state.fit_intercept
+            and X.shape[1] == state.n_features_in
+        ):
+            return {"implicit_intercept": True}
+        return {}
 
     def native_predict(self, X: np.ndarray, state: RenewableHuberState) -> np.ndarray:
         """Predict through the resident native coefficient vector."""
 
         self.restore_native_state(state)
         with self._engine_call():
-            prediction = self._resident_engine().predict(np.ascontiguousarray(X, dtype=self.dtype))
+            prediction = self._resident_engine().predict(
+                np.ascontiguousarray(X, dtype=self.dtype), **self._layout(X, state)
+            )
         return np.asarray(prediction, dtype=self.dtype)

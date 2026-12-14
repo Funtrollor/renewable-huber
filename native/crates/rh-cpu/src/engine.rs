@@ -15,7 +15,9 @@ use crate::kernels::gram::{
     gradient_and_hessian_from_current_residual, gradient_from_current_residual, weighted_gram,
 };
 use crate::kernels::objective::{diagnostic_objective, smooth_objective};
-use crate::kernels::vector::{dot, norm, residual, smoothed_curvature, soft_threshold};
+use crate::kernels::vector::{
+    dot, dot_with_intercept, norm, residual, smoothed_curvature, soft_threshold,
+};
 use crate::kernels::{bandwidth, lambda_value};
 use crate::scalar::CpuScalar;
 use crate::solver::{DenseSolver, NalgebraSolver};
@@ -56,6 +58,35 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         state.validate()?;
         config.validate()?;
         batch.validate(state)?;
+        if batch.n_parameters == 0 {
+            return Err(CoreError::InvalidBatch(
+                "design must have at least one column",
+            ));
+        }
+        self.update_validated(batch, state, config)
+    }
+
+    /// Consume contiguous raw features, treating the last column as ones.
+    /// Keep the existing `update` contract strict for direct design callers.
+    pub fn update_features(
+        &mut self,
+        mut batch: BatchView<'_, T>,
+        state: &State<T>,
+        config: UpdateConfig,
+    ) -> Result<Transition<T>, CoreError> {
+        state.validate()?;
+        config.validate()?;
+        batch.validate_features(state)?;
+        batch.n_parameters = state.n_parameters();
+        self.update_validated(batch, state, config)
+    }
+
+    fn update_validated(
+        &mut self,
+        batch: BatchView<'_, T>,
+        state: &State<T>,
+        config: UpdateConfig,
+    ) -> Result<Transition<T>, CoreError> {
         if batch
             .sample_weight
             .is_some_and(|weights| weights.iter().all(|value| *value == T::zero()))
@@ -66,7 +97,11 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         }
 
         let n_parameters = batch.n_parameters;
-        self.workspace.reserve(batch.n_rows, n_parameters)?;
+        self.workspace.reserve_layout(
+            batch.n_rows,
+            n_parameters,
+            batch.row_stride() != n_parameters,
+        )?;
         let n_samples_seen = state
             .n_samples_seen
             .checked_add(batch.n_rows)
@@ -392,7 +427,22 @@ pub fn predict<T: CpuScalar>(
     n_parameters: usize,
     coefficients: &[T],
 ) -> Result<Vec<T>, CoreError> {
-    if coefficients.len() != n_parameters
+    predict_layout(x_design, n_rows, n_parameters, coefficients, false)
+}
+
+/// Predict from either an expanded design or raw features plus a virtual bias.
+pub fn predict_layout<T: CpuScalar>(
+    x_design: &[T],
+    n_rows: usize,
+    n_parameters: usize,
+    coefficients: &[T],
+    implicit_intercept: bool,
+) -> Result<Vec<T>, CoreError> {
+    if n_parameters == 0
+        || coefficients.len()
+            != n_parameters
+                .checked_add(usize::from(implicit_intercept))
+                .ok_or(CoreError::SizeOverflow)?
         || x_design.len()
             != n_rows
                 .checked_mul(n_parameters)
@@ -406,14 +456,21 @@ pub fn predict<T: CpuScalar>(
         ));
     }
     let mut result = vec![T::zero(); n_rows];
+    let project = |row: &[T]| {
+        if implicit_intercept {
+            dot_with_intercept(row, coefficients)
+        } else {
+            dot(row, coefficients)
+        }
+    };
     if x_design.len() < PARALLEL_VECTOR_WORK {
         for (row, output) in x_design.chunks_exact(n_parameters).zip(result.iter_mut()) {
-            *output = dot(row, coefficients);
+            *output = project(row);
         }
     } else {
         result.par_iter_mut().enumerate().for_each(|(row, output)| {
             let start = row * n_parameters;
-            *output = dot(&x_design[start..start + n_parameters], coefficients);
+            *output = project(&x_design[start..start + n_parameters]);
         });
     }
     Ok(result)

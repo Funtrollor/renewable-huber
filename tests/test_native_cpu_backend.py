@@ -566,6 +566,45 @@ class NativeCpuGoldenTests(unittest.TestCase):
                 0.0,
             )
 
+    def test_virtual_bias_matches_expanded_for_weighted_stream_and_parallel_paths(self):
+        rng = np.random.default_rng(125)
+        for rows, width, dtype in (
+            (511, 7, "float32"),
+            (257, 16, "float64"),
+            (32770, 31, "float32"),
+            (12346, 90, "float64"),
+        ):
+            X = rng.normal(size=(rows, width)).astype(dtype)
+            y = rng.normal(size=rows).astype(dtype)
+            weights = rng.uniform(0.01, 1.0, size=rows).astype(dtype)
+            for penalty in ("none", "l1"):
+                config = dict(
+                    backend="native_cpu", n_jobs=3, max_iter=3, dtype=dtype, penalty=penalty
+                )
+                virtual = RenewableHuberRegressor(**config)
+                explicit = RenewableHuberRegressor(**config)
+
+                def expand(features, *, backend):
+                    return np.column_stack((features, np.ones(len(features), dtype=dtype)))
+
+                with (
+                    self.subTest(width=width, dtype=dtype, penalty=penalty),
+                    mock.patch.object(explicit, "_design_matrix", side_effect=expand),
+                ):
+                    for batch in (slice(None), slice(0, 89)):
+                        explicit.partial_fit(X[batch], y[batch], sample_weight=weights[batch])
+                        with mock.patch.object(np, "column_stack", side_effect=AssertionError):
+                            virtual.partial_fit(X[batch], y[batch], sample_weight=weights[batch])
+                            observed = virtual.predict(X)
+                        np.testing.assert_array_equal(observed, explicit.predict(X))
+                        np.testing.assert_array_equal(
+                            virtual.state_.coefficients, explicit.state_.coefficients
+                        )
+                        np.testing.assert_array_equal(
+                            virtual.state_.information, explicit.state_.information
+                        )
+                        self.assertEqual(virtual.diagnostics_, explicit.diagnostics_)
+
     def test_direct_binding_update_error_preserves_resident_state(self) -> None:
         from renewable_huber import _native_cpu
 
@@ -707,6 +746,7 @@ class NativeCpuCapabilityTests(unittest.TestCase):
         self.assertIsNotNone(capabilities.native_update)
         self.assertIsNotNone(capabilities.native_predict)
         self.assertIsNotNone(capabilities.read_n_jobs)
+        self.assertTrue(capabilities.implicit_intercept)
         self.assertIsNone(capabilities.native_design_matrix)
         self.assertFalse(capabilities.elementwise_workspace)
         self.assertEqual(capabilities.native_update_penalties, frozenset({"none", "l1"}))
