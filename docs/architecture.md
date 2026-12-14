@@ -9,11 +9,14 @@ v0.7.1 將「公開估計器」、「portable 陣列核心」與「native whole-
 ```text
 RenewableHuberRegressor
         │
-        ├── validation / design matrix / checkpointing
+        ├── _validation / metrics   (輸入契約 / R²)
+        ├── serialization → _checkpoint_schema   (原子寫入 / 格式驗證)
         ├── core.loss       (Huber loss、平滑 score、curvature)
         ├── core.update     (RHE Newton / RPSHE LAMM)
         └── backends
-             ├── cpu_dispatch (auto 的 host 量測與 NumPy/native 選擇)
+             ├── cpu_dispatch (執行環境、量測順序與選擇)
+             │     ├── _cpu_model (純資料、受限探測階梯與比率模型)
+             │     └── _cpu_calibration (探測工作與程序內快取)
              ├── NumPy      (CPU / BLAS / LAPACK)
              ├── CuPy       (CUDA C++ kernels / cuBLAS / cuSOLVER)
              ├── PyTorch    (CPU / CUDA tensors)
@@ -21,6 +24,10 @@ RenewableHuberRegressor
              ├── Native CPU (Rust / PyO3 whole-batch engine)
              └── Native CUDA (Rust / CUDA C++ whole-batch engine)
 ```
+
+模組依存由估計器指向驗證與狀態層，這些層不回頭建立 estimator。效能工具另有
+`measurement_records.py` 負責格式、原始樣本與環境指紋驗證，
+`performance_policy.py` 負責效能決策，兩者都不載入待測套件或 CUDA。
 
 ## Backend 邊界
 
