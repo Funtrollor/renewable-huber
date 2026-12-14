@@ -209,6 +209,38 @@ class InterleavedRegressionTests(unittest.TestCase):
                 engines=frozenset({"rust_native_cpu"}),
             )
 
+    def test_unaligned_series_and_invalid_samples_are_not_averaged_away(self) -> None:
+        for key, values in (
+            ("iterations", []),
+            ("iterations", [3, 3]),
+            ("iterations", [True]),
+            ("iterations", [4]),
+            ("final_objectives", [float("nan")]),
+            ("final_objectives", [1, 1]),
+        ):
+            record = _record(1.0)
+            record["cases"][0]["result"][key] = values
+            with self.subTest(key=key, values=values), self.assertRaisesRegex(ValueError, key):
+                merge_round_records(
+                    [record], variant="baseline", pair_id="pair", execution_order=[0]
+                )
+
+    def test_forged_round_metadata_and_mismatched_samples_fail(self) -> None:
+        baseline = self._merged([1.0] * 9, "baseline")
+        candidate = self._merged([0.9] * 9, "candidate")
+        for key, value in (("rounds", 2), ("variant", "baseline"), ("execution_order", [])):
+            changed = copy.deepcopy(candidate)
+            changed["interleaved_capture"][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                compare_interleaved_records(baseline, changed, engines=_CPU_ENGINES)
+        native = next(case for case in candidate["cases"] if case["engine"] == "rust_native_cpu")
+        native["result"]["sample_repetitions"] = 2
+        checks = compare_interleaved_records(baseline, candidate, engines=_CPU_ENGINES)
+        self.assertFalse(checks[0].passed)
+        candidate["cases"].remove(native)
+        missing = compare_interleaved_records(baseline, candidate, engines=_CPU_ENGINES)
+        self.assertIn("candidate record is missing this benchmark case", missing[0].reasons)
+
     def test_merge_rejects_per_round_sampling_contract_drift(self) -> None:
         records = [_record(1.0), _record(1.0)]
         records[1]["cases"][0]["result"]["sample_repetitions"] = 2
