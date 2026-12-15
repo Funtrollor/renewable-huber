@@ -18,6 +18,7 @@ rather than snapshots, so a caller always sees the current value.
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -72,8 +73,16 @@ class BackendCapabilities:
 
 
 def _callable_or_none(backend: Any, name: str) -> Callable[..., Any] | None:
-    value = getattr(backend, name, None)
-    return value if callable(value) else None
+    if not callable(getattr(backend, name, None)):
+        return None
+
+    # Reading a method *from* a weak proxy still binds the real owner. Look
+    # it up only while calling it; caching the bound method would keep its
+    # backend (and native engine) alive until cyclic collection.
+    def invoke(*args: Any, **kwargs: Any) -> Any:
+        return getattr(backend, name)(*args, **kwargs)
+
+    return invoke
 
 
 def _penalty_set(backend: Any) -> frozenset[str] | None:
@@ -125,7 +134,9 @@ def capabilities_of(backend: Any) -> BackendCapabilities:
     third-party backends and the suite's test doubles working without having to
     inherit from anything.
 
-    The result is cached on the backend instance.  Backends are built by
+    The result is cached on the backend instance. Probed callbacks borrow
+    the backend: callers must retain it for the duration of the operation.
+    Backends are built by
     :func:`~renewable_huber.backends.resolve_backend` and do not gain or lose
     methods afterwards, so a per-instance cache is safe -- and it matters,
     because the fused-kernel fields are read once per solver iteration.
@@ -136,7 +147,19 @@ def capabilities_of(backend: Any) -> BackendCapabilities:
         return cached
 
     declared = getattr(backend, "capabilities", None)
-    capabilities = declared if isinstance(declared, BackendCapabilities) else _probe(backend)
+    if isinstance(declared, BackendCapabilities):
+        return declared
+
+    try:
+        # backend -> capabilities -> bound method / property reader -> backend
+        # used to delay native resource release when users dropped a model.
+        # The proxy is held by both the call wrappers and the live readers.
+        borrowed = weakref.proxy(backend)
+    except TypeError:
+        # Slotted third-party objects may not support weak references. A
+        # non-cached result may refer to them strongly without closing a cycle.
+        return _probe(backend)
+    capabilities = _probe(borrowed)
 
     try:
         setattr(backend, _CACHE_ATTRIBUTE, capabilities)
