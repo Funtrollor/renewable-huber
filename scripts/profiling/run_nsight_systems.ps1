@@ -67,6 +67,17 @@ $metadataPath = Join-Path $outputPath "$profileName-systems.json"
 $summaryPath = Join-Path $outputPath "$profileName-summary.json"
 $workload = Join-Path $PSScriptRoot "profile_cuda_update.py"
 $summarizer = Join-Path $PSScriptRoot "summarize_nsys_sqlite.py"
+# Git invoked from an instrumented child is not reliable under Nsight on
+# Windows. Resolve each tree independently before starting the trace.
+$measuredRoot = if ($env:RENEWABLE_HUBER_BENCHMARK_SOURCE_ROOT) {
+    (Resolve-Path -LiteralPath $env:RENEWABLE_HUBER_BENCHMARK_SOURCE_ROOT).Path
+} else {
+    $projectRoot
+}
+$measuredRevision = & git -C $measuredRoot rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { throw "Cannot identify the measured source revision." }
+$harnessRevision = & git -C $projectRoot rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { throw "Cannot identify the profiling harness revision." }
 $tuningArguments = @()
 if ($CudaGraphs) { $tuningArguments += "--cuda-graphs" }
 if ($CudaFastMath) { $tuningArguments += "--cuda-fast-math" }
@@ -88,6 +99,8 @@ if ($CudaGraphs) { $graphTrace += "--cuda-graph-trace=node" }
     --batch-size $BatchSize `
     --dataset $Dataset `
     --seed $Seed `
+    --measured-revision $measuredRevision `
+    --harness-revision $harnessRevision `
     --dtype $DType `
     --penalty $Penalty `
     --engine $Engine `

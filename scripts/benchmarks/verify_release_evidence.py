@@ -89,11 +89,13 @@ def verify(
         allow_native_version_change=False,
         iteration_policy="relative",
     )
-    if gate != json.loads(artifact("gate").read_text(encoding="utf-8")):
+    # The in-memory dataclasses use tuples for reasons, JSON uses arrays.
+    canonical = json.loads(json.dumps(gate, allow_nan=False))
+    if canonical != json.loads(artifact("gate").read_text(encoding="utf-8")):
         raise ValueError("stored gate differs from recomputation")
     if not gate["passed"] or gate["checked_cases"] != len(expected) // 2:
         raise ValueError("release performance gate failed or incomplete")
-    return gate
+    return canonical
 
 
 def main() -> None:

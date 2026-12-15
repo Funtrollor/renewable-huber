@@ -7,6 +7,7 @@ import functools
 import inspect
 import json
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,18 @@ def _git_revision(root: Path = MEASURED_ROOT) -> str:
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return completed.stdout.strip()
+
+
+def _checked_revision(root: Path, expected: str | None) -> str:
+    """Validate launcher metadata against Git when available inside the trace."""
+    actual = _git_revision(root)
+    if expected is None:
+        return actual
+    if not re.fullmatch(r"[0-9a-f]{40}", expected):
+        raise ValueError("expected a full Git commit SHA")
+    if actual not in ("unknown", expected):
+        raise ValueError(f"source changed during profiling: expected {expected}, got {actual}")
+    return expected
 
 
 def make_batches(
@@ -168,8 +181,8 @@ def _metadata(
     metadata = {
         "schema": "renewable-huber-nsight-profile",
         "schema_version": 2,
-        "git_revision": _git_revision(),
-        "benchmark_harness_git_revision": _git_revision(PROJECT_ROOT),
+        "git_revision": _checked_revision(MEASURED_ROOT, args.measured_revision),
+        "benchmark_harness_git_revision": _checked_revision(PROJECT_ROOT, args.harness_revision),
         "dataset_sha256": args.dataset_sha256,
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -250,6 +263,8 @@ def main() -> int:
         help="add phase/prepare, phase/update and phase/commit NVTX ranges",
     )
     parser.add_argument("--metadata-output", type=Path)
+    parser.add_argument("--measured-revision", help="commit resolved before starting Nsight")
+    parser.add_argument("--harness-revision", help="harness commit resolved before starting Nsight")
     args = parser.parse_args()
     if (
         args.samples < 1

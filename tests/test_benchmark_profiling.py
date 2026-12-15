@@ -13,6 +13,19 @@ from renewable_huber import RenewableHuberRegressor
 
 
 class PhaseRangeTests(unittest.TestCase):
+    def test_launcher_metadata_requires_full_sha_and_detects_revision_drift(self) -> None:
+        with mock.patch.object(sys, "path", sys.path.copy()):
+            from scripts.profiling import profile_cuda_update as profile
+
+        root = profile.PROJECT_ROOT
+        with mock.patch.object(profile, "_git_revision", return_value="unknown"):
+            self.assertEqual(profile._checked_revision(root, "a" * 40), "a" * 40)
+            with self.assertRaises(ValueError):
+                profile._checked_revision(root, "abcd")
+        with mock.patch.object(profile, "_git_revision", return_value="b" * 40):
+            with self.assertRaisesRegex(ValueError, "source changed"):
+                profile._checked_revision(root, "a" * 40)
+
     def test_reset_uses_one_snapshot_for_both_mirrors(self) -> None:
         with mock.patch.object(sys, "path", sys.path.copy()):
             from scripts.profiling import profile_cuda_update as profile
