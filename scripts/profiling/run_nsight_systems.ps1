@@ -6,6 +6,9 @@ param(
     [int]$Samples = 100000,
     [int]$Features = 90,
     [int]$BatchSize = 32768,
+    [int]$Seed = 42,
+    [ValidateSet("profile", "sweep")]
+    [string]$Dataset = "profile",
     [ValidateSet("float32", "float64")]
     [string]$DType = "float32",
     [ValidateSet("none", "l1")]
@@ -51,6 +54,7 @@ if ($null -eq $profiler) {
 # different configurations cannot overwrite one another.
 $engineLabel = if ($Engine -eq "native_cuda") { "native" } else { "cupy" }
 $profileName = "$engineLabel-$DType-$Penalty-$InputLocation-${Samples}x${Features}-b$BatchSize"
+if ($Dataset -ne "profile" -or $Seed -ne 42) { $profileName += "-$Dataset-seed$Seed" }
 if ($CudaGraphs) { $profileName += "-graphs" }
 if ($CudaFastMath) { $profileName += "-fastmath" }
 if ($OutputDirectory -eq "") {
@@ -82,6 +86,8 @@ if ($CudaGraphs) { $graphTrace += "--cuda-graph-trace=node" }
     --samples $Samples `
     --features $Features `
     --batch-size $BatchSize `
+    --dataset $Dataset `
+    --seed $Seed `
     --dtype $DType `
     --penalty $Penalty `
     --engine $Engine `
