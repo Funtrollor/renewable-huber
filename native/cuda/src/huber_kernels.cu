@@ -11,6 +11,25 @@ inline int blocks_for(int64_t count) {
     return static_cast<int>((count + kThreadsPerBlock - 1) / kThreadsPerBlock);
 }
 
+// Only the C API's non-exporting update needs a device-side scan. Use a
+// single block vote so the flag needs no separate initialization or atomics.
+template <typename T>
+__global__ void check_state_kernel(
+    const T* coefficients, const T* information, int64_t side, T* valid
+) {
+    bool ok = true;
+    for (int64_t i = threadIdx.x; i < side; i += blockDim.x) {
+        ok = ok && isfinite(coefficients[i]);
+    }
+    for (int64_t i = threadIdx.x; i < side * side; i += blockDim.x) {
+        ok = ok && isfinite(information[i]);
+    }
+    const int all_valid = __syncthreads_and(ok);
+    if (threadIdx.x == 0) {
+        *valid = static_cast<T>(all_valid);
+    }
+}
+
 template <typename T>
 __global__ void append_intercept_kernel(
     const T* features,
@@ -608,6 +627,14 @@ cudaError_t launch_add_scaled_identity(
 }
 
 template <typename T>
+cudaError_t launch_check_state(
+    const T* coefficients, const T* information, int64_t side, T* valid, cudaStream_t stream
+) {
+    check_state_kernel<<<1, kThreadsPerBlock, 0, stream>>>(coefficients, information, side, valid);
+    return last_launch_error<T>();
+}
+
+template <typename T>
 cudaError_t launch_accumulate_gram(
     const T* gram,
     const T* history,
@@ -801,6 +828,12 @@ template cudaError_t launch_add_scaled_identity<float>(
 );
 template cudaError_t launch_add_scaled_identity<double>(
     const double*, double*, int64_t, double, cudaStream_t
+);
+template cudaError_t launch_check_state<float>(
+    const float*, const float*, int64_t, float*, cudaStream_t
+);
+template cudaError_t launch_check_state<double>(
+    const double*, const double*, int64_t, double*, cudaStream_t
 );
 template cudaError_t launch_accumulate_gram<float>(
     const float*, const float*, float*, int64_t, float, float, bool, cudaStream_t

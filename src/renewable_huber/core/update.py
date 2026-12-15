@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import log, sqrt
+from math import isfinite, log, sqrt
 from typing import Any
 
 from ..backends.capabilities import capabilities_of
@@ -458,8 +458,12 @@ def renewable_update(
         batch_weight = float(n_batch)
     n_total = state.effective_weight + batch_weight
     n_predictors = state.n_features_in
+    if not isfinite(n_total) or n_total <= 0:
+        raise ValidationError("cumulative sample weight must be finite and positive")
     bandwidth = _bandwidth(n_total, n_predictors, config.bandwidth_scale, config.tau)
     lambda_value = _lambda(n_total, n_predictors, config)
+    if not isfinite(lambda_value) or not isfinite(bandwidth) or bandwidth <= 0:
+        raise ValidationError("invalid penalty or bandwidth for this cumulative weight")
     workspace = None
     if config.penalty == "none" and capabilities.elementwise_workspace:
         workspace = backend.xp.empty_like(X)
@@ -518,6 +522,11 @@ def renewable_update(
         lambda_value=lambda_value,
         bandwidth=bandwidth,
     )
+    # A finite input can overflow the final Gram even with zero loss. Check
+    # both arrays with one scalar transfer before exposing the new state.
+    valid = xp.all(xp.isfinite(coefficients)) & xp.all(xp.isfinite(information))
+    if not isfinite(diagnostics.objective) or not backend.scalar(valid):
+        raise ValidationError("update produced a non-finite result; rescale the data")
     return new_state, diagnostics
 
 

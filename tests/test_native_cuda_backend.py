@@ -248,6 +248,11 @@ class NativeCudaGoldenTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.corpus = json.loads(CORPUS_PATH.read_text(encoding="utf-8"))
 
+    def test_overflow_does_not_advance_stream(self) -> None:
+        from tests._overflow import check_gram_overflow
+
+        check_gram_overflow(self, "native_cuda")
+
     def test_complete_v1_golden_corpus(self) -> None:
         for case in self.corpus["cases"]:
             with self.subTest(case=case["id"]):

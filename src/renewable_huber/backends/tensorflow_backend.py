@@ -110,7 +110,13 @@ class TensorFlowBackend:
         if hasattr(value, "to_numpy"):
             value = value.to_numpy()
         with self._tf.device(self._placement):
-            return self._tf.identity(self._tf.cast(self._tf.convert_to_tensor(value), self.dtype))
+            # TF infers float32 for Python floats and lists. Casting after
+            # that conversion would permanently round finite float64 inputs.
+            if self._tf.is_tensor(value):
+                tensor = self._tf.cast(value, self.dtype)
+            else:
+                tensor = self._tf.convert_to_tensor(value, dtype=self.dtype)
+            return self._tf.identity(tensor)
 
     def copy(self, value: Any) -> Any:
         with self._tf.device(self._placement):

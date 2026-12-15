@@ -104,9 +104,9 @@ struct RhCudaEngine {
 namespace rh_cuda::engine {
 
 /// Scalar slots in d_reduction_results / h_reduction_results.  Line-search
-/// rounds have their own double results (huber_kernels.cuh); only slot 6 is
-/// still used:
+/// rounds have their own double results (huber_kernels.cuh).
 ///   6 final L1 norm of the penalized coordinates
+///   7 finite-state flag for a non-exporting update
 constexpr int kReductionSlots = 8;
 
 template <typename T>

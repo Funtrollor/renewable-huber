@@ -198,7 +198,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
             config.penalty,
             lambda_value,
         );
-        if !objective.is_finite() {
+        if !objective.is_finite() || solution.coefficients.iter().any(|value| !value.is_finite()) {
             return Err(CoreError::NonFiniteResult);
         }
         Ok(Transition {

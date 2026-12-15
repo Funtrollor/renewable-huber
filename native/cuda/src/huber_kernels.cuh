@@ -8,6 +8,11 @@
 namespace rh_cuda {
 
 template <typename T>
+cudaError_t launch_check_state(
+    const T* coefficients, const T* information, int64_t side, T* valid, cudaStream_t stream
+);
+
+template <typename T>
 cudaError_t launch_append_intercept(
     const T* features,
     T* design,
