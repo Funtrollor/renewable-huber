@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 
@@ -150,6 +151,81 @@ class SerializationBoundaryTests(unittest.TestCase):
 
 
 class CheckpointFormatTests(unittest.TestCase):
+    def test_numpy_scalar_parameters_and_overwrite(self) -> None:
+        model, X, y = _fitted_model(max_iter=np.int64(100), tau=np.float32(1.25))
+        with tempfile.TemporaryDirectory() as directory:
+            path = model.save(Path(directory) / "snap")
+            model.partial_fit(X, y)
+            model.save(path)
+            restored = RenewableHuberRegressor.load(path)
+            self.assertEqual(restored.n_samples_seen_, len(X) * 2)
+            self.assertEqual(restored.max_iter, 100)
+            self.assertEqual(restored.tau, 1.25)
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_failed_save_never_destroys_previous_checkpoint(self) -> None:
+        model, X, y = _fitted_model()
+        with tempfile.TemporaryDirectory() as directory:
+            path = model.save(Path(directory) / "previous.npz")
+            previous = path.read_bytes()
+            model.partial_fit(X, y)
+            for step in ("json.dumps", "np.savez_compressed", "os.fsync", "os.replace"):
+                with self.subTest(step=step):
+                    with patch(f"renewable_huber.serialization.{step}", side_effect=OSError):
+                        with self.assertRaises(OSError):
+                            model.save(path)
+                    self.assertEqual(path.read_bytes(), previous)
+                    self.assertEqual(list(path.parent.iterdir()), [path])
+                    self.assertEqual(RenewableHuberRegressor.load(path).n_samples_seen_, len(X))
+
+    def test_v2_must_not_invent_weights_or_coerce_malformed_fields(self) -> None:
+        model, X, y = _fitted_model()
+        model.fit(X, y, sample_weight=np.full(len(X), 10.0))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invalid.npz"
+            for key, value in (
+                ("weight_sum", None),
+                ("weight_sum", "123"),
+                ("weight_sum", False),
+                ("fit_intercept", "false"),
+                ("format_version", True),
+                ("n_features_in", 4.5),
+                ("batch_count", len(X) + 1),
+                ("n_samples_seen", 0),
+                ("previous_lambda", "0"),
+            ):
+                with self.subTest(key=key, value=value):
+                    metadata = _legacy_metadata(model, format_version=2)
+                    if value is None:
+                        del metadata[key]
+                    else:
+                        metadata[key] = value
+                    _write_archive(
+                        path,
+                        coefficients=model.state_.coefficients,
+                        information=model.state_.information,
+                        metadata=metadata,
+                    )
+                    with self.assertRaises(ValidationError):
+                        RenewableHuberRegressor.load(path)
+
+    def test_migration_rejects_overflow_before_backend_resolution(self) -> None:
+        model, _, _ = _fitted_model()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.npz"
+            for field in ("coefficients", "information"):
+                state = model.state_
+                getattr(state, field).flat[0] = 1e50
+                _write_archive(
+                    path,
+                    coefficients=state.coefficients,
+                    information=state.information,
+                    metadata=_legacy_metadata(model, format_version=2),
+                )
+                RenewableHuberRegressor.load(path, dtype="float64")
+                with self.assertRaisesRegex(ValidationError, "float32"):
+                    RenewableHuberRegressor.load(path, backend="native_cuda", dtype="float32")
+
     def test_the_written_format_version_is_still_two(self) -> None:
         # A structural refactor must not bump the on-disk format.
         self.assertEqual(FORMAT_VERSION, 2)

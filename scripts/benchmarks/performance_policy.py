@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from math import ceil, isfinite
+from math import isfinite
 from statistics import median
 from typing import Any
 
@@ -50,8 +50,8 @@ NATIVE_VERSION_FIELDS = ("abi_version", "python_api_version")
 #: summation order moves its iteration count by more than one without the
 #: solver getting worse. Such a case passes only if the count moved by at most
 #: ``FLOAT32_RELATIVE_ITERATION_FRACTION`` of the baseline (and never less than
-#: ``max_iteration_delta``), each iteration is no slower than the slowdown
-#: limit, and both builds reach the same final objective to within
+#: ``max_iteration_delta``), each iteration is no slower than the baseline,
+#: and both builds reach the same final objective to within
 #: ``FLOAT32_FINAL_OBJECTIVE_RTOL``. float64 and every stored-baseline gate
 #: stay ``absolute``.
 ITERATION_POLICIES = ("absolute", "relative")
@@ -205,12 +205,34 @@ def validate_record(record: Mapping[str, Any]) -> None:
         if key in keys:
             raise ValueError(f"record contains duplicate benchmark case {key}")
         keys.add(key)
-        _timings(case)
+        timings = _timings(case)
         result = _mapping(case, "result")
-        _median_iterations(result)
+        _validate_series(result, "iterations", _median_iterations(result), len(timings))
+        _validate_series(result, "final_objectives", _median_final_objective(result), len(timings))
         _all_batches_converged(result)
         _validate_sampling_result(result, key)
         _validate_timing_contract(key, environment)
+
+
+def _validate_series(
+    result: Mapping[str, Any], field: str, summary: float | None, count: int
+) -> None:
+    """Legacy records may omit a series, but a supplied series is authoritative."""
+    if field not in result:
+        return
+    values = result[field]
+    if not isinstance(values, list) or len(values) != count:
+        raise ValueError(f"benchmark {field} must contain one value per timing")
+    if any(
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not isfinite(value)
+        or (field == "iterations" and value < 0)
+        for value in values
+    ):
+        raise ValueError(f"benchmark {field} contains an invalid sample")
+    if median(values) != summary:
+        raise ValueError(f"benchmark {field} samples disagree with their median")
 
 
 def hardware_fingerprint(
@@ -480,19 +502,18 @@ def _compare_case(
             iterations_changed = True
             allowed = max(
                 max_iteration_delta,
-                ceil(FLOAT32_RELATIVE_ITERATION_FRACTION * baseline_iterations),
+                FLOAT32_RELATIVE_ITERATION_FRACTION * baseline_iterations,
             )
             if iteration_delta > allowed:
                 reasons.append(
                     f"median solver iterations differ by {iteration_delta:.0f}; the float32 "
-                    f"relative policy allows {allowed}"
+                    f"relative policy allows {allowed:g}"
                 )
             if per_iteration_ratio is None:
                 reasons.append("per-iteration slowdown is undefined for zero iterations")
-            elif per_iteration_ratio > max_slowdown:
+            elif per_iteration_ratio > 1.0:
                 reasons.append(
-                    f"per-iteration slowdown {per_iteration_ratio:.3f} exceeds limit "
-                    f"{max_slowdown:.3f}"
+                    f"per-iteration slowdown {per_iteration_ratio:.3f} exceeds limit 1.000"
                 )
             if objective_difference is None:
                 reasons.append(

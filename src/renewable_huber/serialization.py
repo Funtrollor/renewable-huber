@@ -21,22 +21,24 @@ requires a new format version and is deliberately not done here.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from ._checkpoint_schema import FORMAT_VERSION as FORMAT_VERSION
+from ._checkpoint_schema import SUPPORTED_FORMAT_VERSIONS as SUPPORTED_FORMAT_VERSIONS
+from ._checkpoint_schema import decode_metadata, numeric_array
 from .exceptions import ValidationError
 from .state import RenewableHuberState
 
 if TYPE_CHECKING:
     from .core import UpdateDiagnostics
-
-FORMAT_VERSION = 2
-#: Every version this codec can decode. Only ``FORMAT_VERSION`` is written.
-SUPPORTED_FORMAT_VERSIONS = (1, FORMAT_VERSION)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -56,14 +58,24 @@ class CheckpointPayload:
     diagnostics: UpdateDiagnostics | None = None
 
 
+def _encode_scalar(value: Any) -> int | float:
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    raise TypeError(f"unsupported checkpoint value: {type(value).__name__}")
+
+
 def write_checkpoint(payload: CheckpointPayload, path: str | Path) -> Path:
     """Write ``payload`` to a compressed, pickle-free NumPy archive."""
 
     if payload.format_version != FORMAT_VERSION:
         raise ValidationError("Unsupported renewable-huber checkpoint format")
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     state = payload.state
+    state.validate()
+    coefficients = numeric_array(state.coefficients)
+    information = numeric_array(state.information)
     metadata = {
         "format_version": payload.format_version,
         "config": payload.config,
@@ -75,13 +87,26 @@ def write_checkpoint(payload: CheckpointPayload, path: str | Path) -> Path:
         "weight_sum": state.effective_weight,
         "feature_names_in": payload.feature_names,
     }
-    with target.open("wb") as file_handle:
-        np.savez_compressed(
-            file_handle,
-            coefficients=state.coefficients,
-            information=state.information,
-            metadata=np.asarray(json.dumps(metadata)),
-        )
+    encoded = json.dumps(metadata, allow_nan=False, default=_encode_scalar)
+    decode_metadata(encoded)
+    # Never open the old snapshot for writing. The temporary file must be on
+    # the same filesystem, and closed before replace (also required by Windows).
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False)
+    try:
+        with temporary:
+            np.savez_compressed(
+                temporary,
+                coefficients=coefficients,
+                information=information,
+                metadata=np.asarray(encoded),
+            )
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary.name, target)
+    except BaseException:
+        Path(temporary.name).unlink(missing_ok=True)
+        raise
     return target
 
 
@@ -99,22 +124,19 @@ def read_checkpoint(path: str | Path) -> CheckpointPayload:
         # container turns out not to be a zip, the descriptor it opened is never
         # closed, and every rejected checkpoint leaks one.
         with source.open("rb") as file_handle, np.load(file_handle, allow_pickle=False) as archive:
-            metadata = json.loads(str(archive["metadata"].item()))
-            format_version = metadata.get("format_version")
-            if format_version not in SUPPORTED_FORMAT_VERSIONS:
-                raise ValidationError("Unsupported renewable-huber checkpoint format")
+            metadata = decode_metadata(str(archive["metadata"].item()))
+            format_version = metadata["format_version"]
             state = RenewableHuberState(
-                coefficients=np.asarray(archive["coefficients"], dtype=np.float64),
-                information=np.asarray(archive["information"], dtype=np.float64),
-                n_samples_seen=int(metadata["n_samples_seen"]),
-                batch_count=int(metadata["batch_count"]),
+                coefficients=numeric_array(archive["coefficients"]).astype(np.float64, copy=False),
+                information=numeric_array(archive["information"]).astype(np.float64, copy=False),
+                n_samples_seen=metadata["n_samples_seen"],
+                batch_count=metadata["batch_count"],
                 previous_lambda=float(metadata["previous_lambda"]),
-                n_features_in=int(metadata["n_features_in"]),
-                fit_intercept=bool(metadata["fit_intercept"]),
-                # Version 1 predates frequency weights, so unit weights are the
-                # only faithful reading of a stream it recorded.
-                weight_sum=float(metadata.get("weight_sum", metadata["n_samples_seen"])),
+                n_features_in=metadata["n_features_in"],
+                fit_intercept=metadata["fit_intercept"],
+                weight_sum=float(metadata["weight_sum"]),
             )
+            state.validate()
     except FileNotFoundError:
         raise
     except ValidationError:
@@ -133,19 +155,13 @@ def read_checkpoint(path: str | Path) -> CheckpointPayload:
         # is the plainest case of a corrupted checkpoint and must not escape
         # as a zipfile implementation detail.
         zipfile.BadZipFile,
+        zlib.error,
     ) as error:
         raise ValidationError("Invalid or corrupted renewable-huber checkpoint") from error
 
-    # A structurally sound archive whose configuration is not a mapping is a
-    # different failure from a corrupted one, and keeps its own message.
-    try:
-        config = dict(metadata["config"])
-    except (KeyError, TypeError, ValueError) as error:
-        raise ValidationError("Invalid renewable-huber checkpoint configuration") from error
-
     return CheckpointPayload(
         format_version=int(format_version),
-        config=config,
+        config=metadata["config"],
         state=state,
         feature_names=metadata.get("feature_names_in"),
         diagnostics=None,

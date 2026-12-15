@@ -53,6 +53,9 @@ pub(crate) fn linked_abi_version_matches() -> Result<(), CudaError> {
 pub fn is_available() -> bool {
     #[cfg(feature = "cuda")]
     {
+        if linked_abi_version_matches().is_err() {
+            return false;
+        }
         let mut available = 0;
         let status = unsafe { ffi::rh_cuda_is_available(&mut available) };
         return status == ffi::RH_CUDA_STATUS_SUCCESS && available != 0;
@@ -67,6 +70,7 @@ pub fn is_available() -> bool {
 pub fn device_count() -> Result<i32, CudaError> {
     #[cfg(feature = "cuda")]
     {
+        linked_abi_version_matches()?;
         let mut count = 0;
         let status = unsafe { ffi::rh_cuda_device_count(&mut count) };
         if status == ffi::RH_CUDA_STATUS_SUCCESS {
@@ -87,6 +91,7 @@ pub fn device_count() -> Result<i32, CudaError> {
 pub fn runtime_info() -> Result<RuntimeInfo, CudaError> {
     #[cfg(feature = "cuda")]
     {
+        linked_abi_version_matches()?;
         let mut info = ffi::RhCudaRuntimeInfo {
             abi_version: ABI_VERSION,
             struct_size: std::mem::size_of::<ffi::RhCudaRuntimeInfo>() as u32,

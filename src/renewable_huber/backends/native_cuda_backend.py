@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ..exceptions import BackendContractError, BackendUnavailableError, ValidationError
-from ._dlpack import adapt_cuda_dlpack
+from ..metrics import r2_score
+from ._dlpack import TensorFlowCudaDlpackTensor, adapt_cuda_dlpack
 from .native_base import NativeEngineBackend
 
 if TYPE_CHECKING:
@@ -155,9 +156,9 @@ class NativeCudaBackend(NativeEngineBackend):
             raise BackendContractError(
                 "native CUDA device input must implement the DLPack protocol"
             )
-        dtype_text = str(getattr(value, "dtype", "")).lower()
-        dtype_names = tuple(name for name in ("float32", "float64") if name in dtype_text)
-        if dtype_names and dtype_names[0] != self.dtype.name:
+        dtype = getattr(value, "dtype", None)
+        dtype_text = str(getattr(dtype, "name", dtype)).removeprefix("torch.")
+        if dtype is not None and dtype_text != self.dtype.name:
             # BackendContractError, not a bare TypeError: the estimator
             # translates an unrecognised TypeError from asarray into the
             # scikit-learn coercion message, which would hide exactly the
@@ -330,6 +331,70 @@ class NativeCudaBackend(NativeEngineBackend):
         return self._native_module.NativeCudaEngine(
             self.dtype.name, n_parameters, self._device_id, **tuning
         )
+
+    @staticmethod
+    def _framework(value: Any) -> str:
+        if isinstance(value, TensorFlowCudaDlpackTensor):
+            return "tensorflow"
+        return type(value).__module__.split(".", 1)[0]
+
+    def device_predict(self, X: Any, state: RenewableHuberState) -> Any:
+        """Project with the producer's stream and allocator, without a host result."""
+        if self._cuda_dlpack_device(X) is None:
+            raise BackendContractError("predict_device requires a CUDA tensor")
+        framework = self._framework(X)
+        coefficients = state.coefficients
+        width = state.n_features_in
+        if framework == "tensorflow":
+            import tensorflow as tf
+
+            with tf.device(X.tensor.device):
+                beta = tf.convert_to_tensor(coefficients, dtype=X.dtype)
+                prediction = tf.linalg.matvec(X.tensor, beta[:width])
+                return prediction + beta[-1] if state.fit_intercept else prediction
+        if framework == "torch":
+            import torch
+
+            beta = torch.as_tensor(coefficients, device=X.device, dtype=X.dtype)
+        elif framework == "cupy":
+            import cupy as cp
+
+            with cp.cuda.Device(self._device_id):
+                beta = cp.asarray(coefficients)
+                prediction = X @ beta[:width]
+                return prediction + beta[-1] if state.fit_intercept else prediction
+        else:
+            raise BackendContractError("device output requires CuPy, PyTorch or TensorFlow")
+        prediction = X @ beta[:width]
+        return prediction + beta[-1] if state.fit_intercept else prediction
+
+    def native_score(
+        self, X: Any, y: Any, weights: Any | None, weight_sum: float, state: RenewableHuberState
+    ) -> float:
+        """Never mix a host prediction with device targets or device weights."""
+        inputs = (X, y) if weights is None else (X, y, weights)
+        locations = {self._cuda_dlpack_device(value) for value in inputs}
+        if len(locations) != 1:
+            raise ValidationError("native CUDA score cannot mix host arrays and CUDA tensors")
+        if None in locations:
+            return r2_score(np, y, self.native_predict(X, state), weights, weight_sum)
+        if len({self._framework(value) for value in inputs}) != 1:
+            raise BackendContractError("native CUDA score requires a single tensor framework")
+        prediction = self.device_predict(X, state)
+        if isinstance(X, TensorFlowCudaDlpackTensor):
+            import tensorflow as tf
+
+            from .tensorflow_backend import _TensorFlowNamespace
+
+            with tf.device(X.tensor.device):
+                namespace = _TensorFlowNamespace(tf, X.tensor.device)
+                weight_tensor = None if weights is None else weights.tensor
+                return r2_score(namespace, y.tensor, prediction, weight_tensor, weight_sum)
+        xp = self._device_namespace(X)
+        if self._framework(X) == "cupy":
+            with xp.cuda.Device(self._device_id):
+                return r2_score(xp, y, prediction, weights, weight_sum)
+        return r2_score(xp, y, prediction, weights, weight_sum)
 
     def _new_engine_already_holds(self, state: RenewableHuberState) -> bool:
         """Skip the first restore when a new engine already equals ``state``.

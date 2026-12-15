@@ -1260,6 +1260,11 @@ class Float32IterationPolicyTests(unittest.TestCase):
             check.reasons,
         )
 
+    def test_relative_policy_never_rounds_up_or_allows_slower_iterations(self) -> None:
+        self.assertTrue(self._check("relative", iterations=(20, 25)).passed)
+        self.assertFalse(self._check("relative", iterations=(21, 27)).passed)
+        self.assertFalse(self._check("relative", iterations=(20, 18), seconds=(1, 0.93)).passed)
+
     def test_relative_policy_rejects_slower_iterations_hidden_by_fewer_of_them(self) -> None:
         check = self._check("relative", iterations=(20, 16), seconds=(1.0, 1.0))
 

@@ -391,9 +391,18 @@ class PyTorchDlpackIntegrationTests(unittest.TestCase):
         y = rng.normal(size=384).astype(np.float32)
         config = dict(backend="native_cuda", device="cuda", dtype="float32", max_iter=40)
         host = RenewableHuberRegressor(**config).fit(X, y)
-        device = RenewableHuberRegressor(**config).fit(
-            torch.as_tensor(X, device="cuda").requires_grad_(True),
-            torch.as_tensor(y, device="cuda").requires_grad_(True),
+        X_device = torch.as_tensor(X, device="cuda").requires_grad_(True)
+        y_device = torch.as_tensor(y, device="cuda").requires_grad_(True)
+        device = RenewableHuberRegressor(**config).fit(X_device, y_device)
+        prediction = device.predict_device(X_device)
+        self.assertEqual(prediction.device, X_device.device)
+        self.assertFalse(prediction.requires_grad)
+        np.testing.assert_allclose(prediction.cpu().numpy(), device.predict(X), atol=2e-5)
+        weights = torch.linspace(0, 2, len(y), device="cuda")
+        self.assertAlmostEqual(
+            device.score(X_device, y_device, weights),
+            device.score(X, y, weights.cpu().numpy()),
+            places=5,
         )
 
         np.testing.assert_allclose(device.coef_, host.coef_, rtol=4e-4, atol=4e-5)
@@ -415,7 +424,16 @@ class TensorFlowDlpackIntegrationTests(unittest.TestCase):
         with tf.device("/GPU:0"):
             X_device = tf.convert_to_tensor(X)
             y_device = tf.convert_to_tensor(y)
+            weights = tf.linspace(0.0, 2.0, len(y))
         device = RenewableHuberRegressor(**config).fit(X_device, y_device)
+        prediction = device.predict_device(X_device)
+        self.assertEqual(prediction.device, X_device.device)
+        np.testing.assert_allclose(prediction.numpy(), device.predict(X), atol=2e-5)
+        self.assertAlmostEqual(
+            device.score(X_device, y_device, weights),
+            device.score(X, y, weights.numpy()),
+            places=5,
+        )
 
         np.testing.assert_allclose(device.coef_, host.coef_, rtol=4e-4, atol=4e-5)
         self.assertAlmostEqual(device.intercept_, host.intercept_, places=4)

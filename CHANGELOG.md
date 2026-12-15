@@ -8,6 +8,24 @@ stabilised.
 
 ## [Unreleased]
 
+### Added
+
+- `predict_device` returns a CuPy, PyTorch or eager TensorFlow GPU vector
+  from a native CUDA estimator. Weighted and unweighted `score` keep CUDA
+  predictions and reductions in the input framework.
+
+### Fixed
+
+- Publish checkpoint files atomically, validate schema and numeric state before
+  restoring, and reject lossy non-finite dtype conversions. Existing v1/v2
+  snapshots remain readable; the on-disk format has not changed.
+- Check the native CUDA ABI before probing the runtime and reject impossible
+  feature widths without overflowing signed integers.
+- Reject multi-output targets, multidimensional sample weights and non-finite
+  weight totals instead of silently flattening or propagating invalid data.
+- Validate paired sample counts, round alignment and raw objective/iteration
+  summaries in the interleaved regression gate.
+
 ### Changed
 
 - The author is now named as LI, CHIN-KAI in `CITATION.cff`, the `authors`

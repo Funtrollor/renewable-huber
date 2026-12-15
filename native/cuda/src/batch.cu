@@ -17,11 +17,10 @@ void validate_intercept_layout(int64_t n_features_in, const RhCudaEngine* engine
     // n_parameters is either n_features_in (no intercept) or n_features_in + 1
     // (intercept).  Any wider gap would let the device-side intercept append
     // fill only part of d_design and leave the rest stale, so reject it here
-    // rather than solving against uninitialized columns.  The difference is
-    // taken rather than n_features_in + 1 so an extreme n_features_in cannot
-    // overflow before it is rejected.
-    const int64_t intercept_gap = engine->n_parameters - n_features_in;
-    if (n_features_in <= 0 || (intercept_gap != 0 && intercept_gap != 1)) {
+    // rather than solving against uninitialized columns. Only subtract from
+    // the already validated positive engine width, never an untrusted int64.
+    if (n_features_in <= 0 ||
+        (n_features_in != engine->n_parameters && n_features_in != engine->n_parameters - 1)) {
         fail(RH_CUDA_STATUS_INVALID_ARGUMENT, "n_features_in is incompatible with engine state");
     }
 }

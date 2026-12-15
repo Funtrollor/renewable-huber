@@ -16,6 +16,7 @@ try:
         compare_records,
         measurement_key,
         native_versions,
+        validate_record,
     )
 except ImportError:  # pragma: no cover - direct script imports use the sibling directory.
     from performance_policy import (
@@ -25,6 +26,7 @@ except ImportError:  # pragma: no cover - direct script imports use the sibling 
         compare_records,
         measurement_key,
         native_versions,
+        validate_record,
     )
 
 #: Version 2 added ``allow_native_version_change`` and ``native_versions``: a
@@ -68,6 +70,12 @@ def merge_round_records(
         raise ValueError("at least one benchmark round is required")
     if len(records) != len(execution_order):
         raise ValueError("execution_order must have one entry per benchmark round")
+    for record in records:
+        validate_record(record)
+        for case in record["cases"]:
+            result = case["result"]
+            if len(result["seconds"]) != 1 or "iterations" not in result:
+                raise ValueError("each interleaved round requires one timing and iteration sample")
     merged = copy.deepcopy(records[0])
     reference_environment = records[0].get("environment")
     reference_arguments = records[0].get("arguments")
@@ -174,6 +182,24 @@ def compare_interleaved_records(
     candidate_order = candidate_capture.get("execution_order")
     if not isinstance(baseline_order, list) or not isinstance(candidate_order, list):
         raise ValueError("interleaved records are missing execution order")
+    for record, capture, variant in (
+        (baseline, baseline_capture, "baseline"),
+        (candidate, candidate_capture, "candidate"),
+    ):
+        rounds = len(capture["execution_order"])
+        if (
+            not capture.get("pair_id")
+            or capture.get("variant") != variant
+            or not rounds
+            or capture.get("rounds") != rounds
+            or capture.get("round_indexes") != list(range(rounds))
+            or capture.get("sample_alignment") != "round_index"
+            or any(type(position) is not int for position in capture["execution_order"])
+        ):
+            raise ValueError("invalid interleaved round metadata")
+        validate_record(record)
+        if any(len(case["result"]["seconds"]) != rounds for case in record["cases"]):
+            raise ValueError("timing samples do not match interleaved rounds")
     if len(baseline_order) != len(candidate_order) or any(
         {baseline_position, candidate_position} != {0, 1}
         for baseline_position, candidate_position in zip(
@@ -207,7 +233,12 @@ def compare_interleaved_records(
         maximum = gpu_max_slowdown if fixed.key.engine in GPU_ENGINES else cpu_max_slowdown
         reasons = list(fixed.reasons)
         baseline_seconds = baseline_cases[fixed.key]["result"]["seconds"]
-        candidate_seconds = candidate_cases[fixed.key]["result"]["seconds"]
+        match = candidate_cases.get(fixed.key)
+        candidate_seconds = match["result"]["seconds"] if match is not None else []
+        if match and match["result"].get("sample_repetitions", 1) != baseline_cases[fixed.key][
+            "result"
+        ].get("sample_repetitions", 1):
+            reasons.append("paired samples used different repetition counts")
         if len(baseline_seconds) != len(candidate_seconds):
             reasons.append("baseline and candidate have different paired sample counts")
             ratios: list[float] = []

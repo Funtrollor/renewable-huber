@@ -163,6 +163,25 @@
     }
   },
   "functions": ["rh_cuda_abi_version", "rh_cuda_last_error", "rh_cuda_is_available", "rh_cuda_device_count", "rh_cuda_runtime_info", "rh_cuda_engine_create", "rh_cuda_engine_destroy", "rh_cuda_engine_restore", "rh_cuda_engine_copy_state", "rh_cuda_engine_update_host", "rh_cuda_engine_update_host_with_state", "rh_cuda_engine_stream", "rh_cuda_engine_update_device_with_state", "rh_cuda_engine_predict", "rh_cuda_engine_synchronize", "rh_cuda_engine_features", "rh_cuda_engine_last_error"],
+  "signatures": {
+    "rh_cuda_abi_version": ["uint32_t"],
+    "rh_cuda_last_error": ["const char*"],
+    "rh_cuda_is_available": ["RhCudaStatus", "int32_t*"],
+    "rh_cuda_device_count": ["RhCudaStatus", "int32_t*"],
+    "rh_cuda_runtime_info": ["RhCudaStatus", "RhCudaRuntimeInfo*"],
+    "rh_cuda_engine_create": ["RhCudaStatus", "const RhCudaEngineOptions*", "RhCudaEngine**"],
+    "rh_cuda_engine_destroy": ["RhCudaStatus", "RhCudaEngine*"],
+    "rh_cuda_engine_restore": ["RhCudaStatus", "RhCudaEngine*", "const RhCudaHostStateView*"],
+    "rh_cuda_engine_copy_state": ["RhCudaStatus", "RhCudaEngine*", "RhCudaHostState*"],
+    "rh_cuda_engine_update_host": ["RhCudaStatus", "RhCudaEngine*", "const RhCudaHostBatch*", "const RhCudaUpdateConfig*", "RhCudaDiagnostics*"],
+    "rh_cuda_engine_update_host_with_state": ["RhCudaStatus", "RhCudaEngine*", "const RhCudaHostBatch*", "const RhCudaUpdateConfig*", "RhCudaDiagnostics*", "RhCudaHostState*"],
+    "rh_cuda_engine_stream": ["RhCudaStatus", "RhCudaEngine*", "uintptr_t*"],
+    "rh_cuda_engine_update_device_with_state": ["RhCudaStatus", "RhCudaEngine*", "const RhCudaDeviceBatch*", "const RhCudaUpdateConfig*", "RhCudaDiagnostics*", "RhCudaHostState*"],
+    "rh_cuda_engine_predict": ["RhCudaStatus", "RhCudaEngine*", "const RhCudaPrediction*"],
+    "rh_cuda_engine_synchronize": ["RhCudaStatus", "RhCudaEngine*"],
+    "rh_cuda_engine_features": ["RhCudaStatus", "RhCudaEngine*", "RhCudaEngineFeatures*"],
+    "rh_cuda_engine_last_error": ["const char*", "const RhCudaEngine*"]
+  },
   "batch_column_contract": {
     "accepted_widths": ["n_parameters", "n_features_in"],
     "narrow_width_behavior": "the engine appends a trailing all-ones intercept column on device",

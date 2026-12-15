@@ -452,6 +452,14 @@ bool case_intercept_invariant_is_enforced() {
             RH_CUDA_STATUS_INVALID_ARGUMENT,
         "n_features_in = 1 with n_parameters = 4 was accepted"
     );
+    for (int64_t invalid : {INT64_MIN, int64_t{0}, INT64_MAX}) {
+        const auto malformed = unpenalized_config(invalid);
+        REQUIRE(
+            rh_cuda_engine_update_host(handle.value, &batch, &malformed, &diagnostics) ==
+                RH_CUDA_STATUS_INVALID_ARGUMENT,
+            "an extreme update feature count was accepted"
+        );
+    }
     return true;
 }
 
@@ -711,6 +719,12 @@ bool case_prediction_reads_device_input() {
     request.prediction = from_host;
     request.n_columns = 2;
     request.input_location = RH_CUDA_MEMORY_HOST;
+    request.n_features_in = INT64_MIN;
+    REQUIRE(
+        rh_cuda_engine_predict(handle.value, &request) == RH_CUDA_STATUS_INVALID_ARGUMENT,
+        "an extreme prediction feature count was accepted"
+    );
+    request.n_features_in = 1;
     REQUIRE(rh_cuda_engine_predict(handle.value, &request) == RH_CUDA_STATUS_SUCCESS, "host");
 
     request.x_design = wide.value;
