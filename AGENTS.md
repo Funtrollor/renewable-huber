@@ -78,7 +78,10 @@ report; these are the ones worth memorising.
 - **`capabilities_of()` is the only place that probes a backend for optional
   behaviour**, and `read_n_jobs` / `read_cuda_features` must stay live accessors.
   Snapshotting them passes every test except
-  `tests/test_backend_capabilities.py::LiveAccessorTests`.
+  `tests/test_backend_capabilities.py::LiveAccessorTests`. Do not cache
+  bound backend methods or closures over their owners on those owners. The
+  resulting cycle keeps a native engine alive per cold fit when cyclic GC
+  is disabled. Both native profiles test teardown without cyclic GC.
 - **`allocate<T>` in the CUDA sources is instantiated with `int` as well as
   `float`/`double`** (for `d_pivots` and `d_solver_info`). Do not "tidy" it into
   an explicit instantiation list.

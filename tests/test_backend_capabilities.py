@@ -8,7 +8,9 @@ probes and one place to assert against.
 
 from __future__ import annotations
 
+import gc
 import unittest
+import weakref
 from typing import Any
 
 import numpy as np
@@ -102,6 +104,44 @@ class CapabilityProbeTests(unittest.TestCase):
         backend = NumPyBackend("float64")
         self.assertIs(capabilities_of(backend), capabilities_of(backend))
         self.assertIsNot(capabilities_of(backend), capabilities_of(NumPyBackend("float64")))
+
+    def test_cache_does_not_retain_bound_methods_or_live_readers(self) -> None:
+        class Owning(NumPyBackend):
+            effective_n_jobs = 2
+            cuda_features = {"replays": 0}
+
+            def renewable_update(self, *, value: int) -> int:
+                return value + self.effective_n_jobs
+
+        enabled = gc.isenabled()
+        gc.disable()
+        try:
+            backend = Owning("float64")
+            ref = weakref.ref(backend)
+            caps = capabilities_of(backend)
+            self.assertIs(caps, capabilities_of(backend))
+            self.assertEqual(caps.native_update(value=3), 5)
+            self.assertEqual(caps.read_n_jobs(), 2)
+            self.assertEqual(caps.read_cuda_features(), {"replays": 0})
+            del backend
+            self.assertIsNone(ref(), "backend retained despite dropping its last owner")
+            with self.assertRaises(ReferenceError):
+                caps.native_update(value=3)
+        finally:
+            if enabled:
+                gc.enable()
+
+    def test_non_weakref_backend_does_not_store_strong_callbacks(self) -> None:
+        class NonWeak:
+            __slots__ = ("__dict__",)
+
+            def native_predict(self, value: int) -> int:
+                return value + 1
+
+        backend = NonWeak()
+        caps = capabilities_of(backend)
+        self.assertEqual(caps.native_predict(2), 3)
+        self.assertNotIn("_renewable_huber_capabilities", vars(backend))
 
     def test_probing_tolerates_a_backend_that_cannot_be_cached(self) -> None:
         class Slotted:

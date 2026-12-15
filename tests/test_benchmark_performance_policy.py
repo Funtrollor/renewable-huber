@@ -37,7 +37,7 @@ from scripts.benchmarks.performance_policy import (
     validate_record,
 )
 from scripts.benchmarks.shape_sweep.shapes import PROFILES, Shape, make_batches
-from scripts.benchmarks.shape_sweep.timing import _fit_batch
+from scripts.benchmarks.shape_sweep.timing import _fit_batch, _release_cold_cache
 
 
 def _case(
@@ -774,6 +774,19 @@ class NativeCudaPenaltyContractTests(unittest.TestCase):
 
 
 class BenchmarkLifecycleTests(unittest.TestCase):
+    def test_cold_finalization_breaks_legacy_cache_without_collecting_other_models(self) -> None:
+        class Owner:
+            def update(self) -> None:
+                pass
+
+        owner = Owner()
+        owner._renewable_huber_capabilities = owner.update
+        model = mock.Mock(_backend=owner)
+        _release_cold_cache(model)
+        self.assertNotIn("_renewable_huber_capabilities", vars(owner))
+        _release_cold_cache(model)
+        self.assertIs(model._backend, owner)
+
     def test_short_operations_are_aggregated_without_dropping_observations(self) -> None:
         calls = {"operation": 0, "prepare": 0, "finalize": 0}
 

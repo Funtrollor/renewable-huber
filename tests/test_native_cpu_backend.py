@@ -329,6 +329,11 @@ class NativeCpuGoldenTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.corpus = json.loads(CORPUS_PATH.read_text(encoding="utf-8"))
 
+    def test_reset_and_discard_release_engine_without_cyclic_gc(self) -> None:
+        from tests._resource_lifetime import check_native_release
+
+        check_native_release(self, "native_cpu")
+
     def test_overflow_does_not_advance_stream(self) -> None:
         from tests._overflow import check_gram_overflow
 

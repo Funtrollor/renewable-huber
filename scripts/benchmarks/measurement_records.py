@@ -61,6 +61,7 @@ class MeasurementKey:
     includes_input_transfer: bool
     includes_engine_initialization: bool
     includes_engine_destruction: bool
+    releases_backend_cache: bool
     resident_engine: bool
     state_reset_timed: bool
     timer: str
@@ -101,6 +102,13 @@ def measurement_key(case: Mapping[str, Any]) -> MeasurementKey:
                 _bool(result, "includes_engine_destruction")
                 if "includes_engine_destruction" in result
                 else True
+            ),
+            # Cold records predating deterministic cleanup can retain one
+            # native engine per repetition until the next cyclic collection.
+            releases_backend_cache=(
+                _bool(result, "releases_backend_cache")
+                if "releases_backend_cache" in result
+                else False
             ),
             resident_engine=_bool(result, "resident_engine"),
             state_reset_timed=_bool(result, "state_reset_timed"),
