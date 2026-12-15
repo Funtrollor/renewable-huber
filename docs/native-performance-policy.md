@@ -22,7 +22,8 @@ case is comparable only when all of these agree:
 - lifecycle (`cold` or `steady`);
 - input location and transfer policy;
 - initialization and state-reset timing policy;
-- fixed CPU/GPU runner, thread settings, BLAS/LAPACK provider, and relevant
+- fixed CPU/GPU runner, process affinity where available, thread settings,
+  BLAS/LAPACK provider, and relevant
   Python, NumPy, CUDA, and CuPy versions.
 
 The harness records every raw duration, median solver iterations, convergence,
