@@ -211,6 +211,7 @@ def hardware_fingerprint(
         "python",
         "numpy",
         "threading",
+        "process_affinity",
         "numpy_blas_provider",
         "perf_counter",
     ]
