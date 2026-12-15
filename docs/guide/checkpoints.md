@@ -20,7 +20,10 @@ restored = RenewableHuberRegressor.load("checkpoints/model.npz")
 restored.partial_fit(X_next, y_next)  # the stream continues where it stopped
 ```
 
-`save` creates missing parent directories. A restored model continues the
+`save` creates missing parent directories. It writes a temporary file in the
+same directory before replacing the destination, so a failed write does not
+truncate an earlier checkpoint. Loading validates the format, counters, array
+shapes and finite values, including any requested dtype conversion. A restored model continues the
 same stream: its next `partial_fit` uses the saved coefficients and
 information matrix exactly as the original model would have.
 
@@ -44,6 +47,9 @@ incompatible CUDA setting forward.
   weight.
 - L1 checkpoints resume across the NumPy, Rust CPU and native CUDA engines
   (native CUDA runs L1 from 0.7.0, C ABI 2 / Python API 4).
+- The optional `l1_refine=True` setting is saved with the configuration;
+  it requires double precision. Earlier files default to `False`. A new
+  checkpoint is not guaranteed to load in an older package.
 - Continuing with the same backend, dtype and batch order is the reproducible
   workflow. A different backend or dtype agrees within numerical tolerance,
   not bit for bit.

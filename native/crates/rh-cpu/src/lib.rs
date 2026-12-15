@@ -32,7 +32,7 @@ pub(crate) const PARALLEL_VECTOR_WORK: usize = 1_000_000;
 pub(crate) const PARALLEL_GRAM_WORK: usize = 16_000_000;
 pub(crate) const MAX_PARTIAL_GRAM_BYTES: usize = 64 * 1024 * 1024;
 
-pub use engine::{predict, renewable_update, CpuEngine};
+pub use engine::{predict, predict_layout, renewable_update, CpuEngine};
 pub use scalar::CpuScalar;
 pub use solver::{DenseSolver, NalgebraSolver, SolveOutcome};
 pub use workspace::Workspace;

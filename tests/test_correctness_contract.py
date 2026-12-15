@@ -16,6 +16,37 @@ from renewable_huber.core.update import _gradient, _gradient_from_score
 from renewable_huber.state import RenewableHuberState
 
 
+class RefinementTests(unittest.TestCase):
+    def test_refinement_requires_double_precision_l1(self) -> None:
+        for arguments in (
+            {"penalty": "none"},
+            {"penalty": "l1", "dtype": "float32"},
+            {"penalty": "l1", "l1_refine": 1},
+        ):
+            with (
+                self.subTest(arguments=arguments),
+                self.assertRaisesRegex(ValidationError, "l1_refine"),
+            ):
+                RenewableHuberRegressor(**{"l1_refine": True, **arguments}).fit([[1], [2]], [1, 2])
+
+    def test_strict_tolerance_opt_in_survives_resume(self) -> None:
+        path = Path(__file__).parent / "golden" / "native_core_v1.json"
+        case = next(
+            c
+            for c in json.loads(path.read_text(encoding="utf-8"))["cases"]
+            if c["id"] == "l1_stream_f64"
+        )
+        model = RenewableHuberRegressor(**case["config"], l1_refine=True)
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "refined.npz"
+            for batch in case["batches"]:
+                model.partial_fit(batch["X"], batch["y"], sample_weight=batch["sample_weight"])
+                self.assertTrue(model.diagnostics_.converged)
+                model.save(checkpoint)
+                model = RenewableHuberRegressor.load(checkpoint)
+                self.assertIs(model.l1_refine, True)
+
+
 class PaperReferenceContractTests(unittest.TestCase):
     def test_paper_equation_2_1_score_and_curvature_golden_points(self) -> None:
         """Match Jiang, Liang, and Yu (2024), equation (2.1), at fixed points."""

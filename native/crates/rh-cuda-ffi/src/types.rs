@@ -17,6 +17,8 @@ use crate::sys::ffi;
 pub(crate) const ENGINE_FLAG_CUDA_GRAPHS: u64 = 1 << 0;
 #[cfg(any(feature = "cuda", test))]
 pub(crate) const ENGINE_FLAG_FAST_MATH: u64 = 1 << 1;
+#[cfg(any(feature = "cuda", test))]
+pub(crate) const ENGINE_FLAG_L1_REFINE: u64 = 1 << 2;
 
 /// Strict floating-point dtype supported by the native engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,6 +259,7 @@ pub struct RuntimeInfo {
 pub struct EngineTuning {
     pub cuda_graphs: bool,
     pub fast_math: bool,
+    pub l1_refine: bool,
 }
 
 /// Engine-local capabilities and cumulative CUDA Graph activity.
@@ -279,6 +282,10 @@ pub(crate) const fn tuning_flags(tuning: EngineTuning) -> u64 {
         ENGINE_FLAG_FAST_MATH
     } else {
         0
+    }) | (if tuning.l1_refine {
+        ENGINE_FLAG_L1_REFINE
+    } else {
+        0
     })
 }
 
@@ -287,5 +294,6 @@ pub(crate) const fn tuning_from_flags(flags: u64) -> EngineTuning {
     EngineTuning {
         cuda_graphs: (flags & ENGINE_FLAG_CUDA_GRAPHS) != 0,
         fast_math: (flags & ENGINE_FLAG_FAST_MATH) != 0,
+        l1_refine: (flags & ENGINE_FLAG_L1_REFINE) != 0,
     }
 }

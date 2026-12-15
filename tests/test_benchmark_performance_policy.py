@@ -37,7 +37,7 @@ from scripts.benchmarks.performance_policy import (
     validate_record,
 )
 from scripts.benchmarks.shape_sweep.shapes import PROFILES, Shape, make_batches
-from scripts.benchmarks.shape_sweep.timing import _fit_batch
+from scripts.benchmarks.shape_sweep.timing import _fit_batch, _release_cold_cache
 
 
 def _case(
@@ -449,6 +449,19 @@ class PerformanceGateTests(unittest.TestCase):
         self.assertFalse(checks[0].passed)
         self.assertIn("fingerprint", " ".join(checks[0].reasons))
 
+    def test_affinity_must_match_even_if_both_masks_have_the_same_size(self) -> None:
+        base = _record(_case("numpy_cpu", [1.2] * 9), _case("rust_native_cpu", [1.0] * 9))
+        trial = _record(_case("numpy_cpu", [1.2] * 9), _case("rust_native_cpu", [1.0] * 9))
+        base["environment"]["process_affinity"] = [0, 2]
+        trial["environment"]["process_affinity"] = [4, 6]
+        checks = compare_records(base, trial)
+        self.assertFalse(checks[0].passed)
+        self.assertIn("fingerprint", " ".join(checks[0].reasons))
+        for engine in ("rust_native_cpu", "native_cuda_device_input"):
+            self.assertNotEqual(
+                hardware_fingerprint(base, engine), hardware_fingerprint(trial, engine)
+            )
+
     def test_gate_rejects_native_cpu_provider_or_parallelism_change(self) -> None:
         native_cpu = {
             "abi_version": 1,
@@ -774,6 +787,19 @@ class NativeCudaPenaltyContractTests(unittest.TestCase):
 
 
 class BenchmarkLifecycleTests(unittest.TestCase):
+    def test_cold_finalization_breaks_legacy_cache_without_collecting_other_models(self) -> None:
+        class Owner:
+            def update(self) -> None:
+                pass
+
+        owner = Owner()
+        owner._renewable_huber_capabilities = owner.update
+        model = mock.Mock(_backend=owner)
+        _release_cold_cache(model)
+        self.assertNotIn("_renewable_huber_capabilities", vars(owner))
+        _release_cold_cache(model)
+        self.assertIs(model._backend, owner)
+
     def test_short_operations_are_aggregated_without_dropping_observations(self) -> None:
         calls = {"operation": 0, "prepare": 0, "finalize": 0}
 

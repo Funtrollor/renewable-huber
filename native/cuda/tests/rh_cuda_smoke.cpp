@@ -584,6 +584,47 @@ bool case_l1_never_penalizes_the_intercept() {
     return true;
 }
 
+bool case_gram_overflow_leaves_state_untouched() {
+    EngineHandle handle;
+    REQUIRE(create_float64_engine(handle, 1), "engine creation failed");
+    REQUIRE(restore_zero_state(handle.value, 1), "zero-state restore failed");
+    const double x[] = {2.0, 1e200};
+    const double y[] = {0.0};
+    RhCudaHostBatch batch{};
+    initialize(&batch);
+    batch.n_rows = batch.n_columns = 1;
+    batch.batch_weight = 1.0;
+    batch.x_design = x;
+    batch.y = y;
+    const auto config = l1_config(1, 0.5);
+    Fit fit;
+    initialize(&fit.diagnostics);
+    initialize(&fit.state);
+    fit.state.coefficients = fit.coefficients;
+    fit.state.information = fit.information;
+    REQUIRE(
+        rh_cuda_engine_update_host(handle.value, &batch, &config, &fit.diagnostics) ==
+            RH_CUDA_STATUS_SUCCESS, "first update failed"
+    );
+    batch.x_design = x + 1;
+    REQUIRE(
+        rh_cuda_engine_update_host(handle.value, &batch, &config, &fit.diagnostics) ==
+            RH_CUDA_STATUS_NUMERICAL_ERROR, "non-exporting update accepted infinite Gram"
+    );
+    REQUIRE(
+        rh_cuda_engine_update_host_with_state(
+            handle.value, &batch, &config, &fit.diagnostics, &fit.state
+        ) == RH_CUDA_STATUS_NUMERICAL_ERROR, "exporting update accepted infinite Gram"
+    );
+    REQUIRE(rh_cuda_engine_copy_state(handle.value, &fit.state) == RH_CUDA_STATUS_SUCCESS, "copy");
+    REQUIRE(
+        fit.state.batch_count == 1 && fit.state.n_samples_seen == 1 &&
+            fit.coefficients[0] == 0.0 && fit.information[0] == 4.0,
+        "overflow changed the committed state"
+    );
+    return true;
+}
+
 bool case_l1_rejections_leave_state_untouched() {
     EngineHandle handle;
     REQUIRE(create_float64_engine(handle, 3), "engine creation failed");
@@ -1073,6 +1114,7 @@ int main() {
         {"l1_stream_matches_reference", case_l1_stream_matches_reference},
         {"l1_never_penalizes_the_intercept", case_l1_never_penalizes_the_intercept},
         {"l1_rejections_leave_state_untouched", case_l1_rejections_leave_state_untouched},
+        {"gram_overflow_leaves_state_untouched", case_gram_overflow_leaves_state_untouched},
         {"l1_device_input_matches_host", case_l1_device_input_matches_host},
         {"prediction_reads_device_input", case_prediction_reads_device_input},
     };

@@ -22,8 +22,16 @@ RenewableHuberRegressor(
     n_jobs=None,
     cuda_graphs=False,
     cuda_fast_math=False,
+    l1_refine=False,
 )
 ```
+
+`l1_refine=True` 僅限 `penalty="l1"` 且 `dtype="float64"`，適合需要嚴格
+容忍度（例如 `tol=1e-9`）時使用。此時建議提高 `max_iter`（例如 500）
+並檢查每一批的 `diagnostics_.converged`。相對步長進入 1e-4 範圍後，演算法
+會提高一次局部曲率上界並停止主動減半；當步長與近端梯度映射都小於
+`tol * (1 + ||beta||)` 時才判定收斂。預設關閉，保留既有 L1 的迭代與停止規則。
+此選項隨 checkpoint 保存，啟用時不能直接降為 float32。
 
 `n_jobs` 控制明確指定或由 CPU `auto` 選中的 `native_cpu`。允許 `None`（使用 extension
 預設值）、`-1`（使用 `os.cpu_count()` 回報的全部邏輯 CPU，且至少為 1），

@@ -45,6 +45,36 @@ def _git_revision(root: Path | None = None) -> str:
     return completed.stdout.strip()
 
 
+def _process_affinity() -> list[int] | None:
+    """Read, never set, the CPUs available to this run (also affects GPU submission)."""
+    query = getattr(os, "sched_getaffinity", None)
+    try:
+        if query is not None:
+            return sorted(query(0))
+        if os.name == "nt":
+            import ctypes
+
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.GetCurrentProcess.restype = ctypes.c_void_p
+            if kernel.GetActiveProcessorGroupCount() != 1:
+                return None  # A single Windows mask cannot describe multiple groups.
+            process_mask = ctypes.c_size_t()
+            system_mask = ctypes.c_size_t()
+            if (
+                kernel.GetProcessAffinityMask(
+                    ctypes.c_void_p(kernel.GetCurrentProcess()),
+                    ctypes.byref(process_mask),
+                    ctypes.byref(system_mask),
+                )
+                and process_mask.value
+            ):
+                bits = process_mask.value
+                return [index for index in range(bits.bit_length()) if bits & (1 << index)]
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
 def environment_metadata() -> dict[str, Any]:
     """Return comparison metadata without requiring a CUDA installation."""
 
@@ -55,6 +85,7 @@ def environment_metadata() -> dict[str, Any]:
         "platform": platform.platform(),
         "processor": platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "unknown"),
         "numpy": np.__version__,
+        "process_affinity": _process_affinity(),
         "threading": {key: os.environ.get(key, "unset") for key in _THREAD_ENVIRONMENT_KEYS},
         "numpy_blas_provider": _numpy_blas_provider(),
         "perf_counter": {

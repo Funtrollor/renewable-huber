@@ -29,7 +29,8 @@
   "engine_flags": {
     "CUDA_GRAPHS": 1,
     "FAST_MATH": 2,
-    "KNOWN_MASK": 3
+    "L1_REFINE": 4,
+    "KNOWN_MASK": 7
   },
   "structs": {
     "RhCudaEngineOptions": {
@@ -193,8 +194,8 @@
     "diagnostics": ["iterations", "converged", "used_regularized_fallback", "objective", "lambda_value", "bandwidth"],
     "update_extra": ["state_is_detached"],
     "update_device_extra": ["state_is_detached", "input_transport"],
-    "features": ["cuda_graphs_requested", "cuda_graphs_enabled", "fast_math_requested", "fast_math_enabled", "graph_captures", "graph_replays", "graph_fallbacks"],
-    "version": ["abi_version", "python_api_version", "engine_version", "initial_state", "device_input", "cuda_graphs", "fast_math", "supports_cuda_graphs", "supports_fast_math", "cuda_available", "runtime_version", "driver_version", "device_count", "supported_penalties", "device_predict"]
+    "features": ["cuda_graphs_requested", "cuda_graphs_enabled", "fast_math_requested", "fast_math_enabled", "l1_refine_requested", "l1_refine_enabled", "graph_captures", "graph_replays", "graph_fallbacks"],
+    "version": ["abi_version", "python_api_version", "engine_version", "initial_state", "device_input", "cuda_graphs", "fast_math", "supports_cuda_graphs", "supports_fast_math", "supports_l1_refine", "cuda_available", "runtime_version", "driver_version", "device_count", "supported_penalties", "device_predict"]
   },
   "penalty_contract": {
     "codes": "RhCudaUpdateConfig.penalty takes a penalty_codes value; any other value, a non-zero reserved0, or a negative or non-finite lambda_scale is rejected before device work starts",

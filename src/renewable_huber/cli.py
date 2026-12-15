@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     print("  numpy: CPU (base install)")
     print("  native_cpu: opt-in Rust CPU whole-batch engine (install renewable-huber-native-cpu)")
     print("  cupy: CUDA (install the gpu-cupy extra)")
-    print("  native_cuda: opt-in Rust/CUDA whole-batch engine (source build)")
+    print("  native_cuda: opt-in Rust/CUDA engine (install renewable-huber-native-cuda)")
     print("  torch: CPU/CUDA (install the gpu-torch extra)")
     print("  tensorflow: CPU/CUDA, eager execution only (install the gpu-tensorflow extra)")
     print("device policy: backend='auto' stays on CPU unless device='cuda' selects CuPy")

@@ -35,13 +35,14 @@ struct NativeCudaEngine {
 #[pymethods]
 impl NativeCudaEngine {
     #[new]
-    #[pyo3(signature = (dtype, n_parameters, device_id=0, cuda_graphs=false, fast_math=false))]
+    #[pyo3(signature = (dtype, n_parameters, device_id=0, cuda_graphs=false, fast_math=false, l1_refine=false))]
     fn new(
         dtype: &str,
         n_parameters: usize,
         device_id: i32,
         cuda_graphs: bool,
         fast_math: bool,
+        l1_refine: bool,
     ) -> PyResult<Self> {
         let dtype = CudaDtype::parse(dtype).map_err(to_py_error)?;
         let engine = CudaEngine::create_with_tuning(
@@ -51,6 +52,7 @@ impl NativeCudaEngine {
             EngineTuning {
                 cuda_graphs,
                 fast_math,
+                l1_refine,
             },
         )
         .map_err(to_py_error)?;
@@ -79,6 +81,8 @@ impl NativeCudaEngine {
         result.set_item("cuda_graphs_enabled", features.enabled.cuda_graphs)?;
         result.set_item("fast_math_requested", features.requested.fast_math)?;
         result.set_item("fast_math_enabled", features.enabled.fast_math)?;
+        result.set_item("l1_refine_requested", features.requested.l1_refine)?;
+        result.set_item("l1_refine_enabled", features.enabled.l1_refine)?;
         result.set_item("graph_captures", features.graph_captures)?;
         result.set_item("graph_replays", features.graph_replays)?;
         result.set_item("graph_fallbacks", features.graph_fallbacks)?;
@@ -385,6 +389,7 @@ fn version<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
     result.set_item("fast_math", "opt_in_float32_tf32")?;
     result.set_item("supports_cuda_graphs", true)?;
     result.set_item("supports_fast_math", true)?;
+    result.set_item("supports_l1_refine", true)?;
     result.set_item("cuda_available", cuda_is_available())?;
     match runtime_info() {
         Ok(info) => {

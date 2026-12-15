@@ -206,6 +206,8 @@ SolveOutcome solve_l1(
     outcome.objective = evaluated[0].objective;
     const T* residual = rounds.residual<T>(rows, 0);
     double phi = 1.0;
+    const bool refine = (engine->enabled_flags & RH_CUDA_ENGINE_FLAG_L1_REFINE) != 0;
+    bool refining = false;
 
     for (int iteration = 1; iteration <= static_cast<int>(config->max_iter); ++iteration) {
         compute_l1_gradient<T>(
@@ -267,6 +269,20 @@ SolveOutcome solve_l1(
         outcome.residual = residual;
         outcome.objective = evaluated[accepted].objective;
         outcome.iterations = iteration;
+        if (refine) {
+            const double size = evaluated[accepted].difference_norm;
+            const double scale = 1.0 + evaluated[accepted].beta_norm;
+            if (std::max(1.0, phi) * size <= config->tolerance * scale) {
+                outcome.converged = true;
+                return outcome;
+            }
+            if (refining) continue;
+            if (size <= 1.0e-4 * scale) {
+                phi *= 2.0;
+                refining = true;
+                continue;
+            }
+        }
         phi = std::max(phi * 0.5, 1.0e-8);
         if (evaluated[accepted].difference_norm <=
             config->tolerance * (1.0 + evaluated[accepted].beta_norm)) {
@@ -370,6 +386,10 @@ RhCudaStatus update_typed(
     const double n_total = engine->weight_sum + batch.batch_weight;
     const double bandwidth = bandwidth_for(engine, batch.batch_weight, config);
     const double lambda_value = lambda_for(engine, batch.batch_weight, config);
+    if (!finite_positive(static_cast<T>(bandwidth)) ||
+        !finite_nonnegative(static_cast<T>(lambda_value))) {
+        fail(RH_CUDA_STATUS_NUMERICAL_ERROR, "invalid bandwidth or penalty for this precision");
+    }
     // The trailing coordinate is the intercept exactly when the engine carries
     // one parameter more than the caller has features; it is never penalized.
     const int64_t penalized_count = engine->n_parameters -
@@ -470,6 +490,22 @@ RhCudaStatus update_typed(
             typed<T>(engine->d_information_next),
             exported_state
         );
+    } else {
+        T* flag = typed<T>(engine->d_reduction_results) + 7;
+        check_cuda(
+            rh_cuda::launch_check_state(
+                typed<T>(engine->d_trial_beta), typed<T>(engine->d_information_next),
+                engine->n_parameters, flag, engine->stream
+            ),
+            "validate next state"
+        );
+        check_cuda(
+            cudaMemcpyAsync(
+                typed<T>(engine->h_reduction_results) + 7, flag, sizeof(T),
+                cudaMemcpyDeviceToHost, engine->stream
+            ),
+            "read finite-state flag"
+        );
     }
 
     /*
@@ -481,6 +517,22 @@ RhCudaStatus update_typed(
     if (l1) {
         objective += lambda_value *
             static_cast<double>(typed<T>(engine->h_reduction_results)[6]);
+    }
+    // Check the staged export before committing, without adding a wait or
+    // transferring a second copy of the matrix. Finite inputs can overflow
+    // the final weighted Gram even when the solver reports zero loss.
+    bool valid;
+    if (exported_state != nullptr) {
+        const auto finite = [](T value) { return std::isfinite(value); };
+        const auto* beta = static_cast<const T*>(exported_state->coefficients);
+        const auto* info = static_cast<const T*>(exported_state->information);
+        const int64_t p = engine->n_parameters;
+        valid = std::all_of(beta, beta + p, finite) && std::all_of(info, info + p * p, finite);
+    } else {
+        valid = typed<T>(engine->h_reduction_results)[7] == static_cast<T>(1);
+    }
+    if (!valid || !std::isfinite(objective)) {
+        fail(RH_CUDA_STATUS_NUMERICAL_ERROR, "update produced a non-finite result");
     }
     std::swap(engine->d_coefficients, engine->d_trial_beta);
     std::swap(engine->d_information, engine->d_information_next);

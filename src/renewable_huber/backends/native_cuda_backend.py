@@ -47,6 +47,7 @@ class NativeCudaBackend(NativeEngineBackend):
         device_id: int = 0,
         cuda_graphs: bool = False,
         cuda_fast_math: bool = False,
+        l1_refine: bool = False,
     ) -> None:
         super().__init__(dtype)
         try:
@@ -65,6 +66,8 @@ class NativeCudaBackend(NativeEngineBackend):
                 "The native CUDA extension did not provide compatible version metadata"
             ) from error
         self._verify_version(version)
+        if l1_refine and version.get("supports_l1_refine") is not True:
+            raise BackendUnavailableError("The native CUDA extension does not support l1_refine")
         if cuda_graphs and version.get("supports_cuda_graphs") is not True:
             raise BackendUnavailableError(
                 "The native CUDA extension does not support requested CUDA Graph tuning"
@@ -102,6 +105,7 @@ class NativeCudaBackend(NativeEngineBackend):
         )
         self._device_id = device_id
         self._cuda_graphs = cuda_graphs
+        self._l1_refine = l1_refine
         self._cuda_fast_math = cuda_fast_math
         self._engine: Any | None = None
         self._engine_state_token: int | None = None
@@ -117,6 +121,8 @@ class NativeCudaBackend(NativeEngineBackend):
             "cuda_graphs_enabled": False,
             "fast_math_requested": self._cuda_fast_math,
             "fast_math_enabled": False,
+            "l1_refine_requested": self._l1_refine,
+            "l1_refine_enabled": False,
             "graph_captures": 0,
             "graph_replays": 0,
             "graph_fallbacks": 0,
@@ -324,6 +330,8 @@ class NativeCudaBackend(NativeEngineBackend):
 
     def _create_engine(self, n_parameters: int) -> Any:
         tuning: dict[str, bool] = {}
+        if self._l1_refine:
+            tuning["l1_refine"] = True
         if self._cuda_graphs:
             tuning["cuda_graphs"] = True
         if self._cuda_fast_math:

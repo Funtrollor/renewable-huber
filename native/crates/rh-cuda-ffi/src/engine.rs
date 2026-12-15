@@ -64,6 +64,11 @@ impl CudaEngine {
                 "device_id must be non-negative".to_owned(),
             ));
         }
+        if tuning.l1_refine && dtype != CudaDtype::Float64 {
+            return Err(CudaError::InvalidArgument(
+                "l1_refine requires float64".to_owned(),
+            ));
+        }
         if tuning.fast_math && dtype != CudaDtype::Float32 {
             return Err(CudaError::InvalidArgument(
                 "fast_math is supported only by float32 CUDA engines".to_owned(),

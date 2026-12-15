@@ -15,26 +15,40 @@ pub(crate) fn residual<T: CpuScalar>(
     output: &mut [T],
 ) {
     debug_assert_eq!(output.len(), n_rows);
-    debug_assert_eq!(x_design.len(), n_rows * n_parameters);
+    let stride = x_design.len() / n_rows;
+    debug_assert!(stride == n_parameters || stride + 1 == n_parameters);
     debug_assert_eq!(beta.len(), n_parameters);
+    // Finite rows are guaranteed by BatchView validation. An all-zero
+    // iterate (typically the first one) projects every such row to zero.
+    if beta.iter().all(|value| *value == T::zero()) {
+        output.copy_from_slice(y);
+        return;
+    }
+    let project = |row: &[T]| {
+        if stride == n_parameters {
+            dot(row, beta)
+        } else {
+            dot_with_intercept(row, beta)
+        }
+    };
     // Keep latency-sized calls on the current thread. For larger matrices,
     // partition by rows: this avoids the packing cost of treating GEMV as a
     // degenerate GEMM and gives each worker a long, contiguous dot product.
     if n_rows.saturating_mul(n_parameters) < PARALLEL_VECTOR_WORK {
         for ((row, target), result) in x_design
-            .chunks_exact(n_parameters)
+            .chunks_exact(stride)
             .zip(y.iter())
             .zip(output.iter_mut())
         {
-            *result = *target - dot(row, beta);
+            *result = *target - project(row);
         }
     } else {
         output
             .par_iter_mut()
             .enumerate()
             .for_each(|(row_index, result)| {
-                let offset = row_index * n_parameters;
-                *result = y[row_index] - dot(&x_design[offset..offset + n_parameters], beta);
+                let offset = row_index * stride;
+                *result = y[row_index] - project(&x_design[offset..offset + stride]);
             });
     }
 }
@@ -102,7 +116,25 @@ pub(crate) const DOT_LANES: usize = 8;
 
 pub(crate) fn dot<T: CpuScalar>(left: &[T], right: &[T]) -> T {
     let length = left.len().min(right.len());
-    let (left, right) = (&left[..length], &right[..length]);
+    dot_lanes::<T, false>(&left[..length], &right[..length])
+}
+
+pub(crate) fn dot_with_intercept<T: CpuScalar>(row: &[T], beta: &[T]) -> T {
+    debug_assert_eq!(row.len() + 1, beta.len());
+    if beta.len() % DOT_LANES == 0 {
+        dot_lanes::<T, true>(row, &beta[..row.len() + 1])
+    } else {
+        dot(row, beta) + beta[row.len()]
+    }
+}
+
+fn dot_lanes<T: CpuScalar, const COMPLETE_LAST_LANE: bool>(left: &[T], right: &[T]) -> T {
+    let bias = if COMPLETE_LAST_LANE {
+        right[left.len()]
+    } else {
+        T::zero()
+    };
+    let right = &right[..left.len()];
     let mut lanes = [T::zero(); DOT_LANES];
     let left_chunks = left.chunks_exact(DOT_LANES);
     let right_chunks = right.chunks_exact(DOT_LANES);
@@ -111,6 +143,14 @@ pub(crate) fn dot<T: CpuScalar>(left: &[T], right: &[T]) -> T {
         for lane in 0..DOT_LANES {
             lanes[lane] += left_chunk[lane] * right_chunk[lane];
         }
+    }
+    // Appending a one to seven tail entries makes a complete SIMD block.
+    // Adding the bias after the fold in that case would change rounding.
+    if COMPLETE_LAST_LANE {
+        for lane in 0..DOT_LANES - 1 {
+            lanes[lane] += left_tail[lane] * right_tail[lane];
+        }
+        lanes[DOT_LANES - 1] += bias;
     }
     let mut width = DOT_LANES;
     while width > 1 {
@@ -121,8 +161,10 @@ pub(crate) fn dot<T: CpuScalar>(left: &[T], right: &[T]) -> T {
         }
     }
     let mut sum = lanes[0];
-    for (left_value, right_value) in left_tail.iter().zip(right_tail.iter()) {
-        sum += *left_value * *right_value;
+    if !COMPLETE_LAST_LANE {
+        for (left_value, right_value) in left_tail.iter().zip(right_tail.iter()) {
+            sum += *left_value * *right_value;
+        }
     }
     sum
 }

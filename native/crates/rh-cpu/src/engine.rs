@@ -15,7 +15,9 @@ use crate::kernels::gram::{
     gradient_and_hessian_from_current_residual, gradient_from_current_residual, weighted_gram,
 };
 use crate::kernels::objective::{diagnostic_objective, smooth_objective};
-use crate::kernels::vector::{dot, norm, residual, smoothed_curvature, soft_threshold};
+use crate::kernels::vector::{
+    dot, dot_with_intercept, norm, residual, smoothed_curvature, soft_threshold,
+};
 use crate::kernels::{bandwidth, lambda_value};
 use crate::scalar::CpuScalar;
 use crate::solver::{DenseSolver, NalgebraSolver};
@@ -28,6 +30,10 @@ use crate::PARALLEL_VECTOR_WORK;
 pub struct CpuEngine<T: CpuScalar, S: DenseSolver<T> = NalgebraSolver> {
     solver: S,
     workspace: Workspace<T>,
+    // A small design can stay hot through all Newton and line-search rounds.
+    // Larger matrices must never grow this bounded per-engine buffer.
+    small_design: Vec<T>,
+    l1_refine: bool,
     marker: PhantomData<T>,
 }
 
@@ -42,8 +48,15 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         Self {
             solver,
             workspace: Workspace::default(),
+            small_design: Vec::new(),
+            l1_refine: false,
             marker: PhantomData,
         }
+    }
+
+    /// Stabilize late proximal steps without changing the legacy default.
+    pub fn set_l1_refine(&mut self, value: bool) {
+        self.l1_refine = value;
     }
 
     /// Process exactly one batch and return the complete next state.
@@ -56,6 +69,60 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         state.validate()?;
         config.validate()?;
         batch.validate(state)?;
+        if batch.n_parameters == 0 {
+            return Err(CoreError::InvalidBatch(
+                "design must have at least one column",
+            ));
+        }
+        self.update_validated(batch, state, config)
+    }
+
+    /// Consume contiguous raw features, treating the last column as ones.
+    /// Keep the existing `update` contract strict for direct design callers.
+    pub fn update_features(
+        &mut self,
+        mut batch: BatchView<'_, T>,
+        state: &State<T>,
+        config: UpdateConfig,
+    ) -> Result<Transition<T>, CoreError> {
+        state.validate()?;
+        config.validate()?;
+        batch.validate_features(state)?;
+        batch.n_parameters = state.n_parameters();
+        let entries = batch
+            .n_rows
+            .checked_mul(batch.n_parameters)
+            .ok_or(CoreError::SizeOverflow)?;
+        if entries <= (1024 * 1024) / std::mem::size_of::<T>() {
+            let mut expanded = std::mem::take(&mut self.small_design);
+            expanded.clear();
+            expanded.reserve_exact(entries);
+            for row in batch.x_design.chunks_exact(state.n_features_in) {
+                expanded.extend_from_slice(row);
+                expanded.push(T::one());
+            }
+            let result = self.update_validated(
+                BatchView {
+                    x_design: &expanded,
+                    ..batch
+                },
+                state,
+                config,
+            );
+            // Retain scratch capacity only, not a logical copy of the batch.
+            expanded.clear();
+            self.small_design = expanded;
+            return result;
+        }
+        self.update_validated(batch, state, config)
+    }
+
+    fn update_validated(
+        &mut self,
+        batch: BatchView<'_, T>,
+        state: &State<T>,
+        config: UpdateConfig,
+    ) -> Result<Transition<T>, CoreError> {
         if batch
             .sample_weight
             .is_some_and(|weights| weights.iter().all(|value| *value == T::zero()))
@@ -66,7 +133,11 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         }
 
         let n_parameters = batch.n_parameters;
-        self.workspace.reserve(batch.n_rows, n_parameters)?;
+        self.workspace.reserve_layout(
+            batch.n_rows,
+            n_parameters,
+            batch.row_stride() != n_parameters,
+        )?;
         let n_samples_seen = state
             .n_samples_seen
             .checked_add(batch.n_rows)
@@ -97,19 +168,25 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         // Every successful solver exit leaves `workspace.residual` evaluated
         // at the returned coefficients. Reuse it for final information rather
         // than issuing another full X @ beta pass per batch.
+        // The final Newton iteration built an unscaled Gram on this exact
+        // batch before moving beta. Compare the new row curvatures in the
+        // now-dead score buffer. A single change, or an L1 solve (which built
+        // no Hessian), requires recomputation. Never reuse across batches.
         smoothed_curvature(
             &self.workspace.residual,
             config.tau,
             bandwidth,
-            &mut self.workspace.curvature,
+            &mut self.workspace.score,
         )?;
-        weighted_gram(
-            batch,
-            &self.workspace.curvature,
-            &mut self.workspace.weighted_rows,
-            &mut self.workspace.partial_grams,
-            &mut self.workspace.gram,
-        )?;
+        if config.penalty == Penalty::L1 || self.workspace.score != self.workspace.curvature {
+            weighted_gram(
+                batch,
+                &self.workspace.score,
+                &mut self.workspace.weighted_rows,
+                &mut self.workspace.partial_grams,
+                &mut self.workspace.gram,
+            )?;
+        }
         let information = state
             .information
             .iter()
@@ -127,7 +204,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
             config.penalty,
             lambda_value,
         );
-        if !objective.is_finite() {
+        if !objective.is_finite() || solution.coefficients.iter().any(|value| !value.is_finite()) {
             return Err(CoreError::NonFiniteResult);
         }
         Ok(Transition {
@@ -276,6 +353,7 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
             smooth_objective(batch, &beta, state, config, n_total, &mut self.workspace)?;
         let tolerance = scalar_from_f64::<T>(config.tolerance)?;
         let mut phi = 1.0_f64;
+        let mut refining = false;
 
         for iteration in 1..=config.max_iter {
             gradient_from_current_residual(
@@ -347,6 +425,29 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
 
             beta.copy_from_slice(&self.workspace.candidate);
             objective = candidate_objective;
+            if self.l1_refine {
+                let size = norm(&self.workspace.difference)
+                    .to_f64()
+                    .ok_or(CoreError::ScalarConversion)?;
+                let scale = 1.0 + norm(&beta).to_f64().ok_or(CoreError::ScalarConversion)?;
+                if phi.max(1.0) * size <= config.tolerance * scale {
+                    return Ok(SolverResult {
+                        coefficients: beta,
+                        iterations: iteration,
+                        converged: true,
+                        smooth_objective: objective,
+                        used_minimum_norm_fallback: false,
+                    });
+                }
+                if refining {
+                    continue;
+                }
+                if size <= 1.0e-4 * scale {
+                    phi *= 2.0;
+                    refining = true;
+                    continue;
+                }
+            }
             phi = (phi * 0.5).max(1.0e-8);
             if norm(&self.workspace.difference) <= tolerance * (T::one() + norm(&beta)) {
                 return Ok(SolverResult {
@@ -392,7 +493,22 @@ pub fn predict<T: CpuScalar>(
     n_parameters: usize,
     coefficients: &[T],
 ) -> Result<Vec<T>, CoreError> {
-    if coefficients.len() != n_parameters
+    predict_layout(x_design, n_rows, n_parameters, coefficients, false)
+}
+
+/// Predict from either an expanded design or raw features plus a virtual bias.
+pub fn predict_layout<T: CpuScalar>(
+    x_design: &[T],
+    n_rows: usize,
+    n_parameters: usize,
+    coefficients: &[T],
+    implicit_intercept: bool,
+) -> Result<Vec<T>, CoreError> {
+    if n_parameters == 0
+        || coefficients.len()
+            != n_parameters
+                .checked_add(usize::from(implicit_intercept))
+                .ok_or(CoreError::SizeOverflow)?
         || x_design.len()
             != n_rows
                 .checked_mul(n_parameters)
@@ -406,14 +522,21 @@ pub fn predict<T: CpuScalar>(
         ));
     }
     let mut result = vec![T::zero(); n_rows];
+    let project = |row: &[T]| {
+        if implicit_intercept {
+            dot_with_intercept(row, coefficients)
+        } else {
+            dot(row, coefficients)
+        }
+    };
     if x_design.len() < PARALLEL_VECTOR_WORK {
         for (row, output) in x_design.chunks_exact(n_parameters).zip(result.iter_mut()) {
-            *output = dot(row, coefficients);
+            *output = project(row);
         }
     } else {
         result.par_iter_mut().enumerate().for_each(|(row, output)| {
             let start = row * n_parameters;
-            *output = dot(&x_design[start..start + n_parameters], coefficients);
+            *output = project(&x_design[start..start + n_parameters]);
         });
     }
     Ok(result)

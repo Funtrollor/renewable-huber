@@ -30,6 +30,11 @@ class CuPyBackendTests(unittest.TestCase):
         cls.X = rng.normal(size=(160, 5))
         cls.y = cls.X @ np.asarray([1.5, -2.0, 0.0, 0.8, 0.0]) + 0.4
 
+    def test_overflow_does_not_advance_stream(self) -> None:
+        from tests._overflow import check_gram_overflow
+
+        check_gram_overflow(self, "cupy")
+
     def test_gpu_matches_numpy_for_streamed_updates(self) -> None:
         cpu_model = RenewableHuberRegressor(max_iter=100)
         gpu_model = RenewableHuberRegressor(backend="cupy", device="cuda", max_iter=100)

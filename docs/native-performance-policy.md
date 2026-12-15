@@ -22,7 +22,8 @@ case is comparable only when all of these agree:
 - lifecycle (`cold` or `steady`);
 - input location and transfer policy;
 - initialization and state-reset timing policy;
-- fixed CPU/GPU runner, thread settings, BLAS/LAPACK provider, and relevant
+- fixed CPU/GPU runner, process affinity where available, thread settings,
+  BLAS/LAPACK provider, and relevant
   Python, NumPy, CUDA, and CuPy versions.
 
 The harness records every raw duration, median solver iterations, convergence,
@@ -49,6 +50,20 @@ duration, and GC policy. Sampling and GC policy are part of the comparison key,
 so older single-call schema-v2 captures must be recaptured rather than silently
 mixed with stabilized measurements. The 10% CUDA relative-MAD ceiling is not
 relaxed.
+
+### Cold resource lifetime
+
+Starting with the 1.0 harness, `releases_backend_cache=true` identifies cold
+records where the finalizer drops the optional capability cache before
+releasing the temporary model **outside** the timed region. This applies to
+both variants in a frozen-plan comparison, including warmups. Older backends
+cached bound methods on the backend itself. With cyclic GC disabled, this
+could keep one native engine per repetition until the next collection,
+changing RAM/VRAM pressure with sample size. The library now avoids these
+cycles without help from the harness. Steady samples keep one resident engine
+as before. Missing cleanup metadata means the historical contract: do not
+combine those cold measurements with this one. Existing records remain
+useful for investigation, not as an interchangeable timing reference.
 
 | Contract | Public work measured | Included in timer | Excluded from timer | Valid comparisons |
 | --- | --- | --- | --- | --- |

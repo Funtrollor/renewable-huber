@@ -32,6 +32,11 @@ class RenewableHuberRegressorTests(unittest.TestCase):
         self.X = rng.normal(size=(240, 2))
         self.y = 2.5 * self.X[:, 0] - 1.25 * self.X[:, 1] + 0.75 + rng.normal(scale=0.08, size=240)
 
+    def test_overflow_does_not_advance_stream(self) -> None:
+        from tests._overflow import check_gram_overflow
+
+        check_gram_overflow(self, "numpy")
+
     def test_fit_recovers_a_robust_linear_signal(self) -> None:
         model = RenewableHuberRegressor(max_iter=80).fit(self.X, self.y)
 

@@ -47,6 +47,11 @@ from renewable_huber.exceptions import BackendUnavailableError
 MODULE_PATH = Path(cpu_dispatch.__file__)
 
 
+def _policy_source() -> str:
+    paths = (MODULE_PATH, *sorted(MODULE_PATH.parent.glob("_cpu_*.py")))
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
 class FakeClock:
     """A monotonic clock advanced only by simulated work."""
 
@@ -822,7 +827,7 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(host.prepare_calls, 2, "the child must re-measure, not deadlock")
 
     def test_the_process_cache_is_registered_for_fork_invalidation(self) -> None:
-        source = MODULE_PATH.read_text(encoding="utf-8")
+        source = _policy_source()
         self.assertIn("register_at_fork(after_in_child=_CACHE.invalidate_after_fork)", source)
         self.assertTrue(hasattr(cpu_dispatch._CACHE, "invalidate_after_fork"))
         self.assertFalse(hasattr(cpu_dispatch._CACHE, "reinitialise_locks"))
@@ -1085,7 +1090,7 @@ class NativeThreadIntrospectionTests(unittest.TestCase):
         )
 
     def test_the_module_does_not_inspect_loaded_modules_at_all(self) -> None:
-        source = MODULE_PATH.read_text(encoding="utf-8")
+        source = _policy_source()
         self.assertNotIn("sys.modules", source)
         self.assertNotIn("parallel_threads", source)
 
@@ -1094,10 +1099,10 @@ class PolicyInputTests(unittest.TestCase):
     """The inputs the policy is forbidden to use, checked against the source."""
 
     def _tree(self) -> ast.Module:
-        return ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
+        return ast.parse(_policy_source())
 
     def test_no_processor_identity_is_consulted(self) -> None:
-        source = MODULE_PATH.read_text(encoding="utf-8").lower()
+        source = _policy_source().lower()
         for forbidden in (
             "platform.",
             "cpuinfo",
@@ -1129,7 +1134,7 @@ class PolicyInputTests(unittest.TestCase):
         imported = self._imported_modules()
         for forbidden in ("json", "pathlib", "pickle", "shelve", "sqlite3", "tempfile", "shutil"):
             self.assertNotIn(forbidden, imported, "a persisted calibration is invalid elsewhere")
-        self.assertNotIn("open(", MODULE_PATH.read_text(encoding="utf-8"))
+        self.assertNotIn("open(", _policy_source())
 
     def test_os_is_used_only_for_fork_recovery_and_context_introspection(self) -> None:
         # Each of these is a count or a caller-set string. None of them can
@@ -1192,6 +1197,8 @@ class PolicyInputTests(unittest.TestCase):
         }
         self.assertIn("select_cpu_backend", names)
         self.assertIn("CpuDispatchCache", names)
+        self.assertIn("RatioModel", names)
+        self.assertIn("NativeCpuProbeRunner", names)
 
 
 class DispatchAppliesTests(unittest.TestCase):

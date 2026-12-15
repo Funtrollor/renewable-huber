@@ -62,12 +62,14 @@ typedef int32_t RhCudaMemory;
  * Zero preserves the strict, backward-compatible execution contract. CUDA
  * Graph capture is best effort and falls back to ordinary stream launches.
  * FAST_MATH enables TF32 only for float32 dense linear algebra; reductions,
- * convergence decisions, and float64 engines remain strict.
+ * convergence decisions, and float64 engines remain strict. L1_REFINE
+ * stabilizes the final proximal steps on float64 engines only.
  */
 #define RH_CUDA_ENGINE_FLAG_CUDA_GRAPHS (UINT64_C(1) << 0)
 #define RH_CUDA_ENGINE_FLAG_FAST_MATH (UINT64_C(1) << 1)
+#define RH_CUDA_ENGINE_FLAG_L1_REFINE (UINT64_C(1) << 2)
 #define RH_CUDA_ENGINE_FLAG_KNOWN_MASK \
-    (RH_CUDA_ENGINE_FLAG_CUDA_GRAPHS | RH_CUDA_ENGINE_FLAG_FAST_MATH)
+    (RH_CUDA_ENGINE_FLAG_CUDA_GRAPHS | RH_CUDA_ENGINE_FLAG_FAST_MATH | RH_CUDA_ENGINE_FLAG_L1_REFINE)
 
 /* Opaque, single-device owner of state, CUDA handles, and reusable buffers. */
 typedef struct RhCudaEngine RhCudaEngine;

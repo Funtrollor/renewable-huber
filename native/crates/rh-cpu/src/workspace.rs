@@ -29,7 +29,17 @@ pub struct Workspace<T: CpuScalar> {
 }
 
 impl<T: CpuScalar> Workspace<T> {
+    #[cfg(test)]
     pub(crate) fn reserve(&mut self, n_rows: usize, n_parameters: usize) -> Result<(), CoreError> {
+        self.reserve_layout(n_rows, n_parameters, false)
+    }
+
+    pub(crate) fn reserve_layout(
+        &mut self,
+        n_rows: usize,
+        n_parameters: usize,
+        implicit: bool,
+    ) -> Result<(), CoreError> {
         let matrix_length = n_parameters
             .checked_mul(n_parameters)
             .ok_or(CoreError::SizeOverflow)?;
@@ -56,11 +66,12 @@ impl<T: CpuScalar> Workspace<T> {
         );
         // One cache-resident block of weighted rows per Gram worker, not the
         // whole weighted design; see `GRAM_ROW_CHUNK`.
+        let workers = gram_workers.max(1);
         self.weighted_rows.resize(
-            gram_workers
-                .max(1)
-                .checked_mul(n_rows.min(GRAM_ROW_CHUNK))
+            workers
+                .checked_mul(n_rows.div_ceil(workers).min(GRAM_ROW_CHUNK))
                 .and_then(|rows| rows.checked_mul(n_parameters))
+                .and_then(|length| length.checked_mul(if implicit { 2 } else { 1 }))
                 .ok_or(CoreError::SizeOverflow)?,
             T::zero(),
         );

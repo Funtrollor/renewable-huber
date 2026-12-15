@@ -27,6 +27,20 @@ class TensorFlowBackendTests(unittest.TestCase):
         cls.X = rng.normal(size=(160, 5))
         cls.y = cls.X @ np.asarray([0.5, -1.4, 0.0, 2.0, -0.2]) + 0.1
 
+    def test_overflow_does_not_advance_stream(self) -> None:
+        from tests._overflow import check_gram_overflow
+
+        check_gram_overflow(self, "tensorflow")
+
+    def test_float64_python_input_is_not_rounded_to_float32(self) -> None:
+        from renewable_huber.backends import resolve_backend
+
+        backend = resolve_backend("tensorflow", device="cpu", dtype="float64")
+        values = [[1.0 + 2.0**-40, 1e100, 1e-100]]
+        np.testing.assert_array_equal(backend.asarray(values).numpy(), values)
+        original = self.tf.constant([[1.0, 2.0]], dtype=self.tf.float32)
+        self.assertEqual(backend.asarray(original).dtype, self.tf.float64)
+
     def test_cpu_tensors_match_numpy_streamed_updates(self) -> None:
         numpy_model = RenewableHuberRegressor(max_iter=100)
         tensorflow_model = RenewableHuberRegressor(backend="tensorflow", device="cpu", max_iter=100)

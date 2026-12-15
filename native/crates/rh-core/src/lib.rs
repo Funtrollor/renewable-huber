@@ -15,6 +15,15 @@ pub trait Scalar: Float + FromPrimitive + Debug + Send + Sync + Copy + Default +
 impl Scalar for f32 {}
 impl Scalar for f64 {}
 
+/// A flag reduction lets LLVM vectorize the finite check without changing
+/// IEEE semantics (in particular, no cancellation or overflow from summing).
+fn all_finite<T: Scalar>(values: &[T]) -> bool {
+    values
+        .iter()
+        .fold(0u32, |bad, value| bad | u32::from(!value.is_finite()))
+        == 0
+}
+
 /// Estimator penalty, frozen by the native-core RFC.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Penalty {
@@ -114,13 +123,20 @@ impl<T: Scalar> State<T> {
     }
 
     pub fn validate(&self) -> Result<(), CoreError> {
-        let n_parameters = self.n_parameters();
+        let n_parameters = self
+            .n_features_in
+            .checked_add(usize::from(self.fit_intercept))
+            .ok_or(CoreError::SizeOverflow)?;
         if self.coefficients.len() != n_parameters {
             return Err(CoreError::InvalidState(
                 "coefficient shape does not match feature metadata",
             ));
         }
-        if self.information.len() != n_parameters * n_parameters {
+        if self.information.len()
+            != n_parameters
+                .checked_mul(n_parameters)
+                .ok_or(CoreError::SizeOverflow)?
+        {
             return Err(CoreError::InvalidState(
                 "information shape does not match feature metadata",
             ));
@@ -140,9 +156,7 @@ impl<T: Scalar> State<T> {
                 "weight_sum must be positive after observing samples",
             ));
         }
-        if self.coefficients.iter().any(|value| !value.is_finite())
-            || self.information.iter().any(|value| !value.is_finite())
-        {
+        if !all_finite(&self.coefficients) || !all_finite(&self.information) {
             return Err(CoreError::InvalidState(
                 "state arrays must contain only finite values",
             ));
@@ -165,12 +179,32 @@ pub struct BatchView<'a, T: Scalar> {
 
 impl<'a, T: Scalar> BatchView<'a, T> {
     pub fn validate(&self, state: &State<T>) -> Result<(), CoreError> {
+        self.validate_width(state.n_parameters())
+    }
+
+    /// Raw feature batches have a physical stride one smaller than the
+    /// logical parameter count. Only the explicit intercept entry uses this.
+    pub fn validate_features(&self, state: &State<T>) -> Result<(), CoreError> {
+        if !state.fit_intercept || state.n_features_in == 0 {
+            return Err(CoreError::InvalidBatch(
+                "implicit intercept requires features and a bias",
+            ));
+        }
+        self.validate_width(state.n_features_in)
+    }
+
+    /// The original row stride, after validation and logical width expansion.
+    pub fn row_stride(&self) -> usize {
+        self.x_design.len() / self.n_rows
+    }
+
+    fn validate_width(&self, expected_width: usize) -> Result<(), CoreError> {
         if self.n_rows == 0 {
             return Err(CoreError::InvalidBatch(
                 "batch must contain at least one row",
             ));
         }
-        if self.n_parameters != state.n_parameters() {
+        if self.n_parameters != expected_width {
             return Err(CoreError::InvalidBatch(
                 "design width does not match state parameters",
             ));
@@ -194,9 +228,7 @@ impl<'a, T: Scalar> BatchView<'a, T> {
                 "batch_weight must be finite and positive",
             ));
         }
-        if self.x_design.iter().any(|value| !value.is_finite())
-            || self.y.iter().any(|value| !value.is_finite())
-        {
+        if !all_finite(self.x_design) || !all_finite(self.y) {
             return Err(CoreError::InvalidBatch(
                 "batch arrays must contain only finite values",
             ));
@@ -263,6 +295,20 @@ pub fn scalar_from_f64<T: Scalar>(value: f64) -> Result<T, CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finite_reduction_covers_vector_blocks_and_tail() {
+        let mut values = [f32::MAX; 67];
+        assert!(all_finite(&values));
+        for index in [0, 8, 31, 32, 63, 66] {
+            for bad in [f32::INFINITY, f32::NEG_INFINITY, f32::NAN] {
+                values[index] = bad;
+                assert!(!all_finite(&values));
+                values[index] = f32::MIN;
+            }
+        }
+        assert!(all_finite(&values));
+    }
 
     #[test]
     fn empty_state_shape_follows_intercept_contract() {

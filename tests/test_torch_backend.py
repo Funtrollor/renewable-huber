@@ -25,6 +25,11 @@ class TorchBackendTests(unittest.TestCase):
         cls.X = rng.normal(size=(160, 5))
         cls.y = cls.X @ np.asarray([1.2, -1.5, 0.0, 0.4, 0.7]) - 0.3
 
+    def test_overflow_does_not_advance_stream(self) -> None:
+        from tests._overflow import check_gram_overflow
+
+        check_gram_overflow(self, "torch")
+
     def test_cpu_tensors_match_numpy_streamed_updates(self) -> None:
         numpy_model = RenewableHuberRegressor(max_iter=100)
         torch_model = RenewableHuberRegressor(backend="torch", device="cpu", max_iter=100)

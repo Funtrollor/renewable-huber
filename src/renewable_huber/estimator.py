@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
+from . import _validation
 from .backends import ArrayBackend, resolve_backend
 from .backends.capabilities import BackendCapabilities, capabilities_of
 from .backends.cpu_dispatch import auto_cpu_dispatch_applies, select_cpu_backend
@@ -29,7 +30,7 @@ from .state import RenewableHuberState
 class _PreparedBatch:
     """Everything one validated batch contributes to the state transition."""
 
-    design: Any
+    features: Any
     target: Any
     weights: Any | None
     batch_weight: float
@@ -42,8 +43,9 @@ class RenewableHuberRegressor:
     """Robust linear regression that can be updated one batch at a time.
 
     Parameters mirror :class:`~renewable_huber.config.EstimatorConfig`. The
-    estimator executes on NumPy, CuPy/CUDA, PyTorch, or TensorFlow tensors on
-    CPU/CUDA. TensorFlow is supported in its default eager-execution mode.
+    estimator supports NumPy, native Rust CPU, native CUDA, CuPy, PyTorch and
+    eager TensorFlow. Set ``l1_refine=True`` for a more conservative stopping
+    rule with ``penalty="l1"`` and ``dtype="float64"`` at tight tolerances.
 
     Notes
     -----
@@ -78,6 +80,7 @@ class RenewableHuberRegressor:
         n_jobs: int | None = None,
         cuda_graphs: bool = False,
         cuda_fast_math: bool = False,
+        l1_refine: bool = False,
     ) -> None:
         self.tau = tau
         self.penalty = penalty
@@ -93,6 +96,7 @@ class RenewableHuberRegressor:
         self.n_jobs = n_jobs
         self.cuda_graphs = cuda_graphs
         self.cuda_fast_math = cuda_fast_math
+        self.l1_refine = l1_refine
 
     def get_params(self, deep: bool = True) -> dict[str, object]:
         """Return constructor parameters, compatible with scikit-learn cloning."""
@@ -438,7 +442,7 @@ class RenewableHuberRegressor:
             )
 
         return _PreparedBatch(
-            design=self._design_matrix(X_array, backend=backend),
+            features=X_array,
             target=y_array,
             weights=weights,
             batch_weight=batch_weight,
@@ -490,6 +494,7 @@ class RenewableHuberRegressor:
             n_jobs=self.n_jobs,
             cuda_graphs=self.cuda_graphs,
             cuda_fast_math=self.cuda_fast_math,
+            l1_refine=self.l1_refine,
         )
 
     @staticmethod
@@ -512,6 +517,7 @@ class RenewableHuberRegressor:
             n_jobs=native_threads,
             cuda_graphs=config.cuda_graphs,
             cuda_fast_math=config.cuda_fast_math,
+            l1_refine=config.l1_refine,
         )
 
     def _initial_backend(self, config: EstimatorConfig) -> ArrayBackend:
@@ -546,8 +552,8 @@ class RenewableHuberRegressor:
             return backend, False
         self._auto_cpu_pending = False
         decision = select_cpu_backend(
-            samples=int(prepared.design.shape[0]),
-            parameters=int(prepared.design.shape[1]),
+            samples=int(prepared.features.shape[0]),
+            parameters=int(prepared.state.coefficients.shape[0]),
             dtype=config.dtype,
             penalty=config.penalty,
             n_threads=config.resolved_n_jobs(),
@@ -582,12 +588,13 @@ class RenewableHuberRegressor:
         self.auto_dispatch_ = record
         return False
 
-    @staticmethod
     def _run_update(
-        backend: ArrayBackend, config: EstimatorConfig, prepared: _PreparedBatch
+        self, backend: ArrayBackend, config: EstimatorConfig, prepared: _PreparedBatch
     ) -> tuple[RenewableHuberState, UpdateDiagnostics]:
+        # The validated data is backend-independent on CPU. Materialize any
+        # intercept only after auto dispatch (and again if a retry needs it).
         return renewable_update(
-            prepared.design,
+            self._design_matrix(prepared.features, backend=backend),
             prepared.target,
             prepared.state,
             config,
@@ -600,146 +607,21 @@ class RenewableHuberRegressor:
         X_array = self._validate_features(X, backend=backend)
         return X_array, self._validate_target(y, X_array.shape[0], backend)
 
-    @staticmethod
-    def _validate_features(
-        X: ArrayLike, expected_features: int | None = None, backend: ArrayBackend | None = None
-    ) -> Any:
-        if backend is None:
-            raise RuntimeError("an initialized backend is required for input validation")
-        RenewableHuberRegressor._reject_sparse(X)
-        if hasattr(X, "to_numpy"):
-            X = X.to_numpy()
-        RenewableHuberRegressor._reject_complex(X, "X")
-        try:
-            X_array = backend.asarray(X)
-        except BackendContractError:
-            # A backend refusing input for a stated reason has already said
-            # something more precise than the coercion message below. Only
-            # an unrecognised TypeError means "this is not numeric data".
-            raise
-        except TypeError as error:
-            raise TypeError("float() argument must be a string or a number") from error
-        except ValidationError:
-            # Same reasoning as BackendContractError above: ValidationError is
-            # ours and already names the violated rule, while a raw ValueError
-            # from array coercion carries no usable detail.
-            raise
-        except ValueError as error:
-            raise ValidationError(
-                "X must be a two-dimensional numeric array. Reshape your data."
-            ) from error
-        if len(X_array.shape) != 2:
-            raise ValidationError("X must be a two-dimensional numeric array. Reshape your data.")
-        if X_array.shape[0] == 0:
-            raise ValidationError(
-                f"Found array with 0 sample(s) (shape={X_array.shape}) while a minimum of 1 "
-                "is required."
-            )
-        if X_array.shape[1] == 0:
-            raise ValidationError(
-                f"0 feature(s) (shape={X_array.shape}) while a minimum of 1 is required."
-            )
-        if expected_features is not None and X_array.shape[1] != expected_features:
-            raise ValidationError(
-                f"X has {X_array.shape[1]} features, but RenewableHuberRegressor is expecting "
-                f"{expected_features} features as input"
-            )
-        if not backend.is_finite(X_array):
-            raise ValidationError("X must not contain NaN or infinite values")
-        return X_array
-
-    @staticmethod
-    def _validate_target(y: ArrayLike, expected_samples: int, backend: ArrayBackend) -> Any:
-        RenewableHuberRegressor._reject_sparse(y)
-        if hasattr(y, "to_numpy"):
-            y = y.to_numpy()
-        RenewableHuberRegressor._reject_complex(y, "y")
-        try:
-            y_array = backend.asarray(y)
-            if len(y_array.shape) == 2 and y_array.shape[1] == 1:
-                y_array = backend.reshape(y_array, (-1,))
-            if len(y_array.shape) != 1:
-                raise ValidationError("y must be a one-dimensional numeric array")
-        except BackendContractError:
-            # A backend refusing input for a stated reason has already said
-            # something more precise than the coercion message below. Only
-            # an unrecognised TypeError means "this is not numeric data".
-            raise
-        except TypeError as error:
-            raise TypeError("float() argument must be a string or a number") from error
-        except ValidationError:
-            # Same reasoning as BackendContractError above: ValidationError is
-            # ours and already names the violated rule, while a raw ValueError
-            # from array coercion carries no usable detail.
-            raise
-        except ValueError as error:
-            raise ValidationError("y must be a one-dimensional numeric array") from error
-        if y_array.shape[0] != expected_samples:
-            raise ValidationError("X and y must contain the same number of samples")
-        if not backend.is_finite(y_array):
-            raise ValidationError("y must not contain NaN or infinite values")
-        return y_array
-
-    @staticmethod
-    def _validate_sample_weight(
-        sample_weight: ArrayLike | None, expected_samples: int, backend: ArrayBackend
-    ) -> tuple[Any | None, float]:
-        if sample_weight is None:
-            return None, float(expected_samples)
-        RenewableHuberRegressor._reject_sparse(sample_weight)
-        if hasattr(sample_weight, "to_numpy"):
-            sample_weight = sample_weight.to_numpy()
-        RenewableHuberRegressor._reject_complex(sample_weight, "sample_weight")
-        try:
-            weights = backend.asarray(sample_weight)
-            if len(weights.shape) != 1:
-                raise ValidationError("sample_weight must be a one-dimensional numeric array")
-        except BackendContractError:
-            # A backend refusing input for a stated reason has already said
-            # something more precise than the coercion message below. Only
-            # an unrecognised TypeError means "this is not numeric data".
-            raise
-        except TypeError as error:
-            raise TypeError("float() argument must be a string or a number") from error
-        except ValidationError:
-            # Same reasoning as BackendContractError above: ValidationError is
-            # ours and already names the violated rule, while a raw ValueError
-            # from array coercion carries no usable detail.
-            raise
-        except ValueError as error:
-            raise ValidationError(
-                "sample_weight must be a one-dimensional numeric array"
-            ) from error
-        if weights.shape[0] != expected_samples:
-            raise ValidationError("sample_weight and X must contain the same number of samples")
-        if not backend.is_finite(weights):
-            raise ValidationError("sample_weight must not contain NaN or infinite values")
-        capabilities = capabilities_of(backend)
-        minimum = (
-            capabilities.minimum_scalar(weights)
-            if capabilities.minimum_scalar is not None
-            else backend.scalar(backend.xp.min(weights))
-        )
-        if minimum < 0:
-            raise ValidationError("sample_weight must be non-negative")
-        weight_sum = (
-            capabilities.sum_scalar(weights)
-            if capabilities.sum_scalar is not None
-            else backend.scalar(backend.xp.sum(weights))
-        )
-        if not np.isfinite(weight_sum):
-            raise ValidationError("sample_weight must have a finite sum")
-        if weight_sum <= 0:
-            raise ValidationError("sample_weight cannot be all zero")
-        return weights, weight_sum
+    _validate_features = staticmethod(_validation.validate_features)
+    _validate_target = staticmethod(_validation.validate_target)
+    _validate_sample_weight = staticmethod(_validation.validate_sample_weight)
+    _feature_names = staticmethod(_validation.feature_names)
 
     def _design_matrix(self, X: Any, *, backend: ArrayBackend | None = None) -> Any:
         # A backend that owns the design matrix (native CUDA) receives the raw
         # features for both updates and predictions and appends the intercept
         # on device; widening a CUDA DLPack tensor here would need an implicit
-        # device-to-host copy. Every other backend gets the expanded matrix.
+        # device-to-host copy. A capable CPU engine consumes the same validated
+        # features with a virtual unit column; older engines use the full design.
         if backend is not None:
             capabilities = capabilities_of(backend)
+            if capabilities.implicit_intercept:
+                return X
             if capabilities.native_design_matrix is not None:
                 return capabilities.native_design_matrix(X, fit_intercept=self.fit_intercept)
         if self.fit_intercept:
@@ -757,36 +639,6 @@ class RenewableHuberRegressor:
             raise ValidationError(
                 "X feature names must match the names and order used during the first batch"
             )
-
-    @staticmethod
-    def _feature_names(X: Any) -> np.ndarray | None:
-        columns = getattr(X, "columns", None)
-        if columns is None:
-            return None
-        names = list(columns)
-        string_flags = [isinstance(name, str) for name in names]
-        if any(string_flags) and not all(string_flags):
-            raise ValidationError(
-                "X feature names must either all be strings or all be non-strings"
-            )
-        if not all(string_flags):
-            return None
-        return np.asarray(names, dtype=object)
-
-    @staticmethod
-    def _reject_sparse(value: Any) -> None:
-        module = type(value).__module__
-        if module == "sparse" or module.startswith(("scipy.sparse", "sparse.")):
-            raise TypeError(
-                "Sparse data was passed, but renewable-huber requires dense input; "
-                "convert explicitly with X.toarray()"
-            )
-
-    @staticmethod
-    def _reject_complex(value: Any, name: str) -> None:
-        dtype = getattr(value, "dtype", None)
-        if dtype is not None and "complex" in str(dtype).lower():
-            raise ValidationError(f"Complex data not supported for {name}")
 
     def _sync_backend_attributes(self, capabilities: BackendCapabilities) -> None:
         """Project the backend's live reports onto the public fitted attributes.

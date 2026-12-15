@@ -9,11 +9,14 @@ v0.7.1 將「公開估計器」、「portable 陣列核心」與「native whole-
 ```text
 RenewableHuberRegressor
         │
-        ├── validation / design matrix / checkpointing
+        ├── _validation / metrics   (輸入契約 / R²)
+        ├── serialization → _checkpoint_schema   (原子寫入 / 格式驗證)
         ├── core.loss       (Huber loss、平滑 score、curvature)
         ├── core.update     (RHE Newton / RPSHE LAMM)
         └── backends
-             ├── cpu_dispatch (auto 的 host 量測與 NumPy/native 選擇)
+             ├── cpu_dispatch (執行環境、量測順序與選擇)
+             │     ├── _cpu_model (純資料、受限探測階梯與比率模型)
+             │     └── _cpu_calibration (探測工作與程序內快取)
              ├── NumPy      (CPU / BLAS / LAPACK)
              ├── CuPy       (CUDA C++ kernels / cuBLAS / cuSOLVER)
              ├── PyTorch    (CPU / CUDA tensors)
@@ -22,9 +25,29 @@ RenewableHuberRegressor
              └── Native CUDA (Rust / CUDA C++ whole-batch engine)
 ```
 
+模組依存由估計器指向驗證與狀態層，這些層不回頭建立 estimator。效能工具另有
+`measurement_records.py` 負責格式、原始樣本與環境指紋驗證，
+`performance_policy.py` 負責效能決策，兩者都不載入待測套件或 CUDA。
+
 ## Backend 邊界
 
+CPU dispatch 先保留驗證過的原始特徵和邏輯參數寬度，由最後選定的 backend
+決定是否 materialize 截距。新版 Rust CPU 宣告 `implicit_intercept` 後，
+預測直接讀取原始列。訓練時，展開後不超過 1 MiB 的批次只在 Rust 工作區
+補一次截距；較大的批次由加權 Gram 的每個 worker 在至多 256 列的區塊補 1，
+殘差與梯度直接讀取原始列。模型狀態與 checkpoint 都不儲存這些工作區。
+SIMD 尾端及 GEMM 的累加順序與原先完整矩陣相同。
+未宣告此能力的舊 CPU extension、NumPy 及 auto 的失敗重試仍使用展開矩陣。
+Rust 的 `update`／`predict` 預設仍要求完整設計矩陣，必須顯式選用新佈局。
+
 `core` 不直接 import pandas、scikit-learn、CuPy、PyTorch 或 TensorFlow，而是使用 portable backend 提供的陣列運算、線性方程解法與 scalar conversion。CuPy 可額外提供融合的 CUDA C++ Huber／score／curvature kernel；若 NVRTC 不可用，會回退至共用 CuPy 表達式而不改變 API。Native backends 不假裝成逐項陣列 API；它們以 `capabilities_of()` 宣告 whole-batch update、threading 或 CUDA features，由 estimator 在單一委派邊界呼叫 resident engine。
+
+CUDA 更新資訊矩陣時，無論是 GEMM 或只寫下三角的 SYRKX，都以**當批**
+加權 Gram 的下三角為準。浮點乘法順序可能讓同一對元素出現末位差異；
+統一來源使新模型保持逐元素對稱，避免存檔再續跑改變分解路徑。
+先前狀態的每個元素分別相加，不會用鏡像覆寫非對稱的外部狀態。
+Newton Hessian 的歷史累加、正規化與 ridge 合為一次 kernel，保留窄矩陣
+GEMM 的原本運算次序。
 
 Backend 只在第一次 `fit`／`partial_fit` 時解析：
 

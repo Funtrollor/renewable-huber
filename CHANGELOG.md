@@ -10,12 +10,22 @@ stabilised.
 
 ### Added
 
+- Optional `l1_refine=True` for tight-tolerance float64 L1 fits. The default
+  solver and the frozen numerical references are unchanged.
+- A reproducible independent SciPy solver, contamination, real-data and
+  checkpoint-resume check in `scripts/validate_statistics.py`.
 - `predict_device` returns a CuPy, PyTorch or eager TensorFlow GPU vector
   from a native CUDA estimator. Weighted and unweighted `score` keep CUDA
   predictions and reductions in the input framework.
 
 ### Fixed
 
+- Reject non-finite updates before advancing the stream, including finite
+  inputs whose final Gram matrix overflows. Preserve double precision for
+  Python values passed to the TensorFlow backend.
+- Canonicalize only the new CUDA weighted Gram contribution before adding
+  historical information. Checkpoint round trips no longer change the last
+  bits of symmetric information matrices; asymmetric history is preserved.
 - Publish checkpoint files atomically, validate schema and numeric state before
   restoring, and reject lossy non-finite dtype conversions. Existing v1/v2
   snapshots remain readable; the on-disk format has not changed.
@@ -28,6 +38,10 @@ stabilised.
 
 ### Changed
 
+- CUDA fuses Hessian assembly, scaling and regularization. Rust CPU accepts
+  raw features: expand the intercept once for designs of at most 1 MiB,
+  otherwise use per-worker Gram blocks of at most 256 rows. Older extensions
+  and auto fallback retain the original layout.
 - The author is now named as LI, CHIN-KAI in `CITATION.cff`, the `authors`
   field of all three packages' metadata, the `NOTICE` copyright line (root and
   both native packages) and the documentation site footer. Repository URLs
