@@ -4,16 +4,16 @@ build-backend = "maturin"
 
 [project]
 name = "renewable-huber-native-cpu"
-version = "0.7.1"
+version = "1.0.0"
 description = "Optional Rust CPU engine for renewable-huber."
 requires-python = ">=3.10,<3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
 authors = [{ name = "LI, CHIN-KAI" }]
-dependencies = ["renewable-huber==0.7.1"]
+dependencies = ["renewable-huber==1.0.0"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",

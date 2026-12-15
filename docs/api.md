@@ -55,7 +55,9 @@ benchmark 依代表性資料形狀選擇。
 
 ## 估計器屬性
 
-在至少一次 `fit` 或 `partial_fit` 後可使用：
+在至少一次 `fit` 或 `partial_fit` 後可使用。若以 `load` 還原，checkpoint
+不含最後一批的 diagnostics；請在下一次 `partial_fit` 後再讀取
+`diagnostics_` 與 `n_iter_`。
 
 | 屬性 | 意義 |
 | --- | --- |
@@ -87,7 +89,10 @@ fit_intercept      # 設計矩陣是否加入截距欄
 weight_sum         # 累積 frequency weight；與實際列數分開保存
 ```
 
-這個合約保證歷史的 `X` 與 `y` 不會被模型保留。`model.save(path)` 會將上述狀態與設定儲存成不使用 pickle 的 `.npz`；使用 `RenewableHuberRegressor.load(path)` 還原。
+這些統計量與 checkpoint 不包含歷史 `X` 或 `y`；運算引擎可重用暫存空間，
+這不代表記憶體會被安全抹除。`model.save(path)` 會將狀態與設定寫入同目錄下的
+暫存檔，完整寫入後才取代目標檔。`RenewableHuberRegressor.load(path)` 不需要
+pickle，會檢查已知格式、計數、形狀及數值有無溢位。
 
 Checkpoint 內的陣列會轉成 NumPy 格式保存，但設定仍保留原本的 `backend`、`device` 與 `dtype`。`load(path)` 不會自動改用其他 backend；還原 CuPy、Torch 或 TensorFlow 模型時，載入環境必須具備相同 optional dependency，而 CUDA 設定也需要可用 GPU。
 
@@ -149,4 +154,4 @@ SciPy sparse matrix 會以清楚的 `TypeError` 拒絕，不會隱式轉 dense�
 
 ## 版本界線
 
-v0.7.1 正式支援 NumPy CPU、Rust native CPU、CuPy CUDA、Rust native CUDA、PyTorch CPU/CUDA 與 TensorFlow CPU/CUDA。完整安裝方式、回傳型別、作業系統與限制請見[支援矩陣](support-matrix.md)。安裝 `sklearn` extra 後，可使用 `renewable_huber.integrations.sklearn.SklearnRenewableHuberRegressor` 進入 Pipeline、clone、GridSearchCV 與 cross-validation 工作流；完整 estimator contract 由 CI 執行 `check_estimator`。
+v1.0.0 正式支援 NumPy CPU、Rust native CPU、CuPy CUDA、Rust native CUDA、PyTorch CPU/CUDA 與 TensorFlow CPU/CUDA。完整安裝方式、回傳型別、作業系統與限制請見[支援矩陣](support-matrix.md)。安裝 `sklearn` extra 後，可使用 `renewable_huber.integrations.sklearn.SklearnRenewableHuberRegressor` 進入 Pipeline、clone、GridSearchCV 與 cross-validation 工作流；完整 estimator contract 由 CI 執行 `check_estimator`。

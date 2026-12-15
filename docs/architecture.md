@@ -1,6 +1,6 @@
 # 架構
 
-v0.7.1 將「公開估計器」、「portable 陣列核心」與「native whole-batch engine」分離。NumPy、CuPy、PyTorch、TensorFlow 四個 portable backend 共用 Python 的 RHE Newton／RPSHE LAMM 更新邏輯；Rust CPU 與 Rust/CUDA engine 則透過明確 capability contract 接管整批更新。連同 `auto` 選擇器共有七個公開 backend 名稱；支援範圍與平台限制另見[支援矩陣](support-matrix.md)。
+v1.0.0 將「公開估計器」、「portable 陣列核心」與「native whole-batch engine」分離。NumPy、CuPy、PyTorch、TensorFlow 四個 portable backend 共用 Python 的 RHE Newton／RPSHE LAMM 更新邏輯；Rust CPU 與 Rust/CUDA engine 則透過明確 capability contract 接管整批更新。連同 `auto` 選擇器共有七個公開 backend 名稱；支援範圍與平台限制另見[支援矩陣](support-matrix.md)。
 
 後續 native engine 的正式邊界、相容性契約與遷移門檻已定義於
 [native-core RFC](native-core-rfc.md)；重構前的 golden corpus、shape sweep
@@ -39,6 +39,11 @@ CPU dispatch 先保留驗證過的原始特徵和邏輯參數寬度，由最後�
 SIMD 尾端及 GEMM 的累加順序與原先完整矩陣相同。
 未宣告此能力的舊 CPU extension、NumPy 及 auto 的失敗重試仍使用展開矩陣。
 Rust 的 `update`／`predict` 預設仍要求完整設計矩陣，必須顯式選用新佈局。
+
+Rust CPU 在通過有限值檢查後，若目前係數全為零，直接以目標值作為殘差，
+省去一次矩陣向量乘法。無懲罰的 Newton 更新只在**同一批**最後一次 Hessian
+計算和最終解的逐列曲率完全相同時，才沿用該次未縮放的加權 Gram 矩陣。
+任一列不同或使用 L1 都會重算；此快取不跨批次，也不寫入 checkpoint。
 
 `core` 不直接 import pandas、scikit-learn、CuPy、PyTorch 或 TensorFlow，而是使用 portable backend 提供的陣列運算、線性方程解法與 scalar conversion。CuPy 可額外提供融合的 CUDA C++ Huber／score／curvature kernel；若 NVRTC 不可用，會回退至共用 CuPy 表達式而不改變 API。Native backends 不假裝成逐項陣列 API；它們以 `capabilities_of()` 宣告 whole-batch update、threading 或 CUDA features，由 estimator 在單一委派邊界呼叫 resident engine。
 

@@ -24,8 +24,9 @@ Using the engine is covered in [Backends](backends.md#native-cuda-engine).
 
 --8<-- "README.en.md:extras"
 
-The GPU extras install only the corresponding framework; they do not install
-the NVIDIA driver or the CUDA runtime for you. First check compatibility
+Each GPU extra requests the corresponding framework. It does not install
+an NVIDIA driver. Which runtime libraries come with the framework depends
+on its distribution and platform. First check compatibility
 between the framework, operating system, Python and GPU driver; see the
 [support matrix](../support-matrix.md) for detailed limits.
 

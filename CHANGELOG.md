@@ -3,17 +3,22 @@
 All notable changes to this project will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version
-numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) while the public API is
-stabilised.
+numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for the documented public Python API.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Added
 
+- The first stable Python API release for CPython 3.10–3.13, with matching
+  optional native CPU and CUDA 12 wheels and a 1.x compatibility policy.
 - Optional `l1_refine=True` for tight-tolerance float64 L1 fits. The default
   solver and the frozen numerical references are unchanged.
 - A reproducible independent SciPy solver, contamination, real-data and
   checkpoint-resume check in `scripts/validate_statistics.py`.
+- Cross-version checkpoint verification against the published 0.7.1 wheel
+  and a release gate for each Python ABI and platform combination.
 - `predict_device` returns a CuPy, PyTorch or eager TensorFlow GPU vector
   from a native CUDA estimator. Weighted and unweighted `score` keep CUDA
   predictions and reductions in the input framework.
@@ -41,7 +46,9 @@ stabilised.
 - CUDA fuses Hessian assembly, scaling and regularization. Rust CPU accepts
   raw features: expand the intercept once for designs of at most 1 MiB,
   otherwise use per-worker Gram blocks of at most 256 rows. Older extensions
-  and auto fallback retain the original layout.
+  and auto fallback retain the original layout. The CPU solver skips a
+  zero-coefficient projection and reuses the final Newton Gram only within
+  the same batch when every row curvature is unchanged.
 - The author is now named as LI, CHIN-KAI in `CITATION.cff`, the `authors`
   field of all three packages' metadata, the `NOTICE` copyright line (root and
   both native packages) and the documentation site footer. Repository URLs
@@ -384,7 +391,8 @@ retained as an immutable historical record rather than moved or reused.
 
 - Documented private vulnerability reporting and supported-version policy.
 
-[Unreleased]: https://github.com/Funtrollor/renewable-huber/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Funtrollor/renewable-huber/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Funtrollor/renewable-huber/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/Funtrollor/renewable-huber/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Funtrollor/renewable-huber/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Funtrollor/renewable-huber/compare/v0.5.1...v0.6.1

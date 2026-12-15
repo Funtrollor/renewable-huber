@@ -13,14 +13,13 @@ python -m pip install renewable-huber
 
 --8<-- "README.en.md:quickstart"
 
-`data_stream`, `X_test` and the other names above are placeholders for your own
-batches: any iterable of `(X_batch, y_batch)` pairs of NumPy arrays or pandas
-objects works.
+Replace the example generator with any iterable of `(X_batch, y_batch)` pairs. NumPy arrays and pandas objects are supported.
 
 ## Where to go next
 
 <div class="grid cards" markdown>
 
+- **[Upgrading to 1.0](guide/compatibility.md)**: API stability, stricter validation and checkpoint compatibility.
 - **[Installation](guide/installation.md)**: the base package, the optional
   Rust CPU and CUDA engines, and the extras for pandas, scikit-learn, CuPy,
   PyTorch and TensorFlow.

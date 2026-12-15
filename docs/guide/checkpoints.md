@@ -8,16 +8,26 @@ list of stored fields is the state contract in [API](../api.md).
 
 ## Save and restore
 
+Use the arrays from the [quick start](quickstart.md). Here we pause after
+400 rows, then give the restored model the remaining 100 training rows.
+The 100 test rows are never used for updates.
+
 ```python
+import numpy as np
 from renewable_huber import RenewableHuberRegressor
 
 model = RenewableHuberRegressor(penalty="l1", lambda_scale=0.5)
-for X_batch, y_batch in data_stream:
-    model.partial_fit(X_batch, y_batch)
+for start in range(0, 400, 100):
+    model.partial_fit(X_train[start:start + 100], y_train[start:start + 100])
 model.save("checkpoints/model.npz")
 
 restored = RenewableHuberRegressor.load("checkpoints/model.npz")
-restored.partial_fit(X_next, y_next)  # the stream continues where it stopped
+restored.partial_fit(X_train[400:], y_train[400:])
+assert restored.n_samples_seen_ == 500
+
+# Compare with uninterrupted training on the same batches.
+model.partial_fit(X_train[400:], y_train[400:])
+np.testing.assert_allclose(restored.predict(X_test), model.predict(X_test))
 ```
 
 `save` creates missing parent directories. It writes a temporary file in the
