@@ -168,19 +168,25 @@ impl<T: CpuScalar, S: DenseSolver<T>> CpuEngine<T, S> {
         // Every successful solver exit leaves `workspace.residual` evaluated
         // at the returned coefficients. Reuse it for final information rather
         // than issuing another full X @ beta pass per batch.
+        // The final Newton iteration built an unscaled Gram on this exact
+        // batch before moving beta. Compare the new row curvatures in the
+        // now-dead score buffer. A single change, or an L1 solve (which built
+        // no Hessian), requires recomputation. Never reuse across batches.
         smoothed_curvature(
             &self.workspace.residual,
             config.tau,
             bandwidth,
-            &mut self.workspace.curvature,
+            &mut self.workspace.score,
         )?;
-        weighted_gram(
-            batch,
-            &self.workspace.curvature,
-            &mut self.workspace.weighted_rows,
-            &mut self.workspace.partial_grams,
-            &mut self.workspace.gram,
-        )?;
+        if config.penalty == Penalty::L1 || self.workspace.score != self.workspace.curvature {
+            weighted_gram(
+                batch,
+                &self.workspace.score,
+                &mut self.workspace.weighted_rows,
+                &mut self.workspace.partial_grams,
+                &mut self.workspace.gram,
+            )?;
+        }
         let information = state
             .information
             .iter()

@@ -18,6 +18,12 @@ pub(crate) fn residual<T: CpuScalar>(
     let stride = x_design.len() / n_rows;
     debug_assert!(stride == n_parameters || stride + 1 == n_parameters);
     debug_assert_eq!(beta.len(), n_parameters);
+    // Finite rows are guaranteed by BatchView validation. An all-zero
+    // iterate (typically the first one) projects every such row to zero.
+    if beta.iter().all(|value| *value == T::zero()) {
+        output.copy_from_slice(y);
+        return;
+    }
     let project = |row: &[T]| {
         if stride == n_parameters {
             dot(row, beta)

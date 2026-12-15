@@ -125,6 +125,42 @@ fn parallel_predict_matches_single_thread_pool() {
 }
 
 #[test]
+fn final_gram_uses_the_accepted_iterate_even_after_one_newton_step() {
+    let mut engine = CpuEngine::<f64>::default();
+    let state = State::empty(1, false);
+    let config = UpdateConfig {
+        max_iter: 1,
+        ..UpdateConfig::default()
+    };
+    // All residuals start near the transition, then move into the quadratic
+    // region. A stale Hessian or one from another batch would give a
+    // different information matrix. Also force zero-iterate and L1 cases.
+    for (feature, target, penalty) in [
+        (1.0, 1.2, Penalty::None),
+        (2.0, 0.0, Penalty::None),
+        (3.0, 0.0, Penalty::L1),
+    ] {
+        let x = [feature; 16];
+        let y = [target; 16];
+        let result = engine
+            .update(
+                BatchView {
+                    x_design: &x,
+                    n_rows: 16,
+                    n_parameters: 1,
+                    y: &y,
+                    sample_weight: None,
+                    batch_weight: 16.0,
+                },
+                &state,
+                UpdateConfig { penalty, ..config },
+            )
+            .unwrap();
+        assert_eq!(result.state.information, vec![16.0 * feature * feature]);
+    }
+}
+
+#[test]
 fn persistent_engine_can_grow_and_reuse_its_workspace() {
     let mut engine = CpuEngine::<f64>::default();
     let config = UpdateConfig {
