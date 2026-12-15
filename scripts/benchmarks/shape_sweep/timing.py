@@ -262,6 +262,20 @@ def _restore_empty_state(model: RenewableHuberRegressor, empty_state: RenewableH
     model._sync_public_coefficients()
 
 
+def _release_cold_cache(model: RenewableHuberRegressor) -> None:
+    """Break pre-1.0 backend -> bound method -> backend cycles after timing.
+
+    Both sides use this same finalizer, including warmups. Otherwise with
+    cyclic GC disabled each repetition may retain another CUDA workspace
+    or Rayon pool, and later operations measure memory pressure instead.
+    Do not collect unrelated objects or touch a live steady-state engine.
+    """
+    backend = getattr(model, "_backend", None)
+    namespace = getattr(backend, "__dict__", None)
+    if isinstance(namespace, dict):
+        namespace.pop("_renewable_huber_capabilities", None)
+
+
 def _lifecycle_metadata(
     *,
     lifecycle: str,
@@ -278,6 +292,7 @@ def _lifecycle_metadata(
             "includes_input_transfer": includes_input_transfer,
             "includes_engine_initialization": True,
             "includes_engine_destruction": False,
+            "releases_backend_cache": True,
             "resident_engine": False,
             "engine_prime_runs": 0,
             "repeat_state_reset": "new_estimator_inside_timing",
@@ -351,6 +366,8 @@ def _benchmark_engine(
 
         def release_cold_model() -> None:
             nonlocal cold_model
+            if cold_model is not None:
+                _release_cold_cache(cold_model)
             cold_model = None
 
         calibration_seconds: list[float] = []
