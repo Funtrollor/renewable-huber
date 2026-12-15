@@ -37,10 +37,12 @@ def _smoke_program(version: str, *, import_only: bool) -> str:
         "from renewable_huber import RenewableHuberRegressor, __version__; "
         "from renewable_huber import _native_cuda; "
         f"assert __version__=={version!r}; "
+        "assert _native_cuda.version()['engine_version']==__version__; "
         "assert _native_cuda.version()['abi_version']==2; "
         "assert _native_cuda.version()['python_api_version']==4; "
         "assert _native_cuda.version()['supports_cuda_graphs']; "
         "assert _native_cuda.version()['supports_fast_math']; "
+        "assert _native_cuda.version()['supports_l1_refine']; "
         "assert set(_native_cuda.version()['supported_penalties'])=={'none','l1'}; "
         "assert _native_cuda.version()['device_predict']=='dlpack'; "
     )
@@ -55,7 +57,14 @@ def _smoke_program(version: str, *, import_only: bool) -> str:
         "assert m.predict(X).shape==(8,); "
         "l1=RenewableHuberRegressor(backend='native_cuda',device='cuda',"
         "dtype='float32',penalty='l1',max_iter=20).fit(X,y); "
-        "assert l1.predict(X).shape==(8,)"
+        "assert l1.predict(X).shape==(8,); "
+        "X=np.random.default_rng(7).normal(size=(96,3)); "
+        "y=X[:,0]-0.5*X[:,1]+1.0; "
+        "params=dict(penalty='l1',l1_refine=True,tol=1e-9,max_iter=500); "
+        "native=RenewableHuberRegressor(backend='native_cuda',**params).fit(X,y); "
+        "oracle=RenewableHuberRegressor(backend='numpy',**params).fit(X,y); "
+        "assert native.diagnostics_.converged; "
+        "np.testing.assert_allclose(native.predict(X),oracle.predict(X),atol=1e-7)"
     )
 
 

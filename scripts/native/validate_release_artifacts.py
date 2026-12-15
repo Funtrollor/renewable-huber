@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import email
+import re
 import runpy
 import sys
 import tarfile
@@ -19,6 +20,20 @@ except ModuleNotFoundError:  # pragma: no cover - exercised by the Python 3.10 C
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BASE_NAME = "renewable-huber"
 SUPPORTED_PYTHON = ">=3.10,<3.14"
+RELEASE_PYTHONS = ("cp310", "cp311", "cp312", "cp313")
+RELEASE_TARGETS = {
+    "cpu": {
+        "windows-x86_64": r"win_amd64",
+        "linux-x86_64": r"(?:manylinux_2_17_x86_64\.)?manylinux2014_x86_64",
+        "linux-aarch64": r"(?:manylinux_2_17_aarch64\.)?manylinux2014_aarch64",
+        "macos-x86_64": r"macosx_\d+_\d+_x86_64",
+        "macos-arm64": r"macosx_\d+_\d+_arm64",
+    },
+    "cuda": {
+        "windows-x86_64": r"win_amd64",
+        "linux-x86_64": r"manylinux_2_28_x86_64",
+    },
+}
 NATIVE_PROJECTS = {
     "cpu": ("renewable-huber-native-cpu", "_renewable_huber_native_cpu"),
     "cuda": ("renewable-huber-native-cuda", "_renewable_huber_native_cuda"),
@@ -185,15 +200,51 @@ def _check_native_wheel(
     for runtime_requirement in NATIVE_RUNTIME_DEPENDENCIES[kind]:
         if _normalized_requirement(runtime_requirement) not in requirements:
             errors.append(f"{wheel.path.name}: missing runtime dependency {runtime_requirement}")
-    if not any(
-        Path(member).name.startswith(module_name) and Path(member).suffix in {".so", ".pyd"}
+    extensions = [
+        member
         for member in wheel.members
-    ):
+        if Path(member).name.startswith(module_name) and Path(member).suffix in {".so", ".pyd"}
+    ]
+    if not extensions:
         errors.append(f"{wheel.path.name}: missing compiled extension {module_name}")
+    elif len(extensions) > 1:
+        errors.append(f"{wheel.path.name}: multiple compiled extensions for {module_name}")
+    if kind == "cuda":
+        # Maturin ships the extension only; NVIDIA supplies all dynamic libraries.
+        # Catch versioned sonames and auditwheel-renamed libraries as well as DLLs.
+        for member in wheel.members:
+            if member not in extensions and re.search(
+                r"\.(?:dll|pyd|dylib|so(?:\.\d+)*)$", member, re.IGNORECASE
+            ):
+                errors.append(f"{wheel.path.name}: unexpected bundled library {member}")
     for legal_name in ("LICENSE", "NOTICE"):
         suffix = f"/licenses/{legal_name}"
         if not any(member.endswith(suffix) for member in wheel.members):
             errors.append(f"{wheel.path.name}: missing {suffix}")
+    return errors
+
+
+def _check_release_matrix(paths: list[Path], kind: str, version: str) -> list[str]:
+    """One wheel for each promised Python/ABI and platform, not just a count."""
+    targets = RELEASE_TARGETS[kind]
+    missing = {(cp, target) for cp in RELEASE_PYTHONS for target in targets}
+    errors = []
+    prefix = f"renewable_huber_native_{kind}-{version}-"
+    for path in paths:
+        name = path.name
+        fields = name.removeprefix(prefix).removesuffix(".whl").split("-")
+        if not name.startswith(prefix) or len(fields) != 3:
+            errors.append(f"unexpected {kind} wheel name: {name}")
+            continue
+        cp, abi, platform = fields
+        match = next((t for t, pattern in targets.items() if re.fullmatch(pattern, platform)), None)
+        if cp != abi or cp not in RELEASE_PYTHONS or match is None:
+            errors.append(f"unexpected {kind} wheel tags: {name}")
+        elif (cp, match) not in missing:
+            errors.append(f"duplicate {kind} target: {cp} {match}")
+        else:
+            missing.remove((cp, match))
+    errors.extend(f"missing {kind} target: {cp} {target}" for cp, target in sorted(missing))
     return errors
 
 
@@ -204,6 +255,7 @@ def check_wheel_set(
     cuda_dir: Path,
     expected_cpu: int | None = None,
     expected_cuda: int | None = None,
+    release_matrix: bool = False,
     root: Path = PROJECT_ROOT,
 ) -> dict[str, int | str]:
     """Validate names, versions, dependencies, native modules, and artifact counts."""
@@ -222,6 +274,18 @@ def check_wheel_set(
         errors.append(f"expected {expected_cpu} CPU wheels, found {len(cpu_wheels)}")
     if expected_cuda is not None and len(cuda_wheels) != expected_cuda:
         errors.append(f"expected {expected_cuda} CUDA wheels, found {len(cuda_wheels)}")
+    if release_matrix:
+        errors.extend(_check_release_matrix(cpu_wheels, "cpu", version))
+        errors.extend(_check_release_matrix(cuda_wheels, "cuda", version))
+        expected_base = {
+            f"renewable_huber-{version}-py3-none-any.whl",
+            f"renewable_huber-{version}.tar.gz",
+        }
+        if {path.name for path in base_dir.iterdir()} != expected_base:
+            errors.append("base release must contain only the matching universal wheel and sdist")
+        for directory, wheels in ((cpu_dir, cpu_wheels), (cuda_dir, cuda_wheels)):
+            if set(directory.iterdir()) != set(wheels):
+                errors.append(f"unexpected files in {directory}")
 
     if len(base_wheels) == 1:
         base = read_wheel_metadata(base_wheels[0])
@@ -294,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cuda-dir", type=Path)
     parser.add_argument("--expected-cpu", type=int)
     parser.add_argument("--expected-cuda", type=int)
+    parser.add_argument("--release-matrix", action="store_true")
     args = parser.parse_args(argv)
     if args.source_only:
         version = check_source_metadata()
@@ -311,6 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         cuda_dir=args.cuda_dir,
         expected_cpu=args.expected_cpu,
         expected_cuda=args.expected_cuda,
+        release_matrix=args.release_matrix,
     )
     print(
         (

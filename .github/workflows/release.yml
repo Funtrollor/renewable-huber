@@ -68,6 +68,22 @@ jobs:
           "$RUNNER_TEMP/base-release-smoke/bin/python" -m pip install dist-base/*.whl
           "$RUNNER_TEMP/base-release-smoke/bin/python" -m pip check
           "$RUNNER_TEMP/base-release-smoke/bin/renewable-huber" --version
+      - name: Resume checkpoints written by the published 0.7.1 wheel
+        shell: bash
+        env:
+          PREVIOUS_WHEEL: >-
+            https://files.pythonhosted.org/packages/4b/d7/f69cc59921554d293526ab0799bd9949be222fcee138dd7601681e18fcf8/renewable_huber-0.7.1-py3-none-any.whl#sha256=b80ebd8e077785063ffcff917b724681e6b371b22c574e6cb624cb4e220c4a3a
+        run: |
+          current="$RUNNER_TEMP/base-release-smoke/bin/python"
+          python -m venv "$RUNNER_TEMP/previous-base"
+          previous="$RUNNER_TEMP/previous-base/bin/python"
+          numpy_version="$("$current" -I -c 'import numpy; print(numpy.__version__)')"
+          "$previous" -m pip install --only-binary=:all: "$PREVIOUS_WHEEL" "numpy==$numpy_version"
+          version="$(python -c "import runpy; print(runpy.run_path('src/renewable_huber/_version.py')['__version__'])")"
+          "$previous" -I scripts/native/verify_checkpoint_upgrade.py \
+            --expect-version 0.7.1 --write "$RUNNER_TEMP/upgrade-cases"
+          "$current" -I scripts/native/verify_checkpoint_upgrade.py \
+            --expect-version "$version" --check "$RUNNER_TEMP/upgrade-cases"
       - name: Clean-install base sdist
         shell: bash
         run: |
@@ -373,7 +389,7 @@ jobs:
         run: >-
           python scripts/native/validate_release_artifacts.py
           --base-dir release/base --cpu-dir release/cpu --cuda-dir release/cuda
-          --expected-cpu 20 --expected-cuda 8
+          --expected-cpu 20 --expected-cuda 8 --release-matrix
       - name: Validate all distribution metadata
         run: |
           python -m pip install twine
@@ -401,19 +417,15 @@ jobs:
         with:
           name: complete-release-bundle
           path: release
-      - name: Create or update GitHub Release
+      - name: Create GitHub Release without replacing assets
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           mapfile -t artifacts < <(find release -type f | sort)
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${artifacts[@]}" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "${artifacts[@]}" \
-              --verify-tag --generate-notes --notes-start-tag v0.7.0 \
-              --title "renewable-huber $GITHUB_REF_NAME"
-          fi
+          gh release create "$GITHUB_REF_NAME" "${artifacts[@]}" \
+            --verify-tag --generate-notes --notes-start-tag v0.7.1 \
+            --title "renewable-huber $GITHUB_REF_NAME"
 
   publish-base:
     name: Publish base package to PyPI
@@ -428,11 +440,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: base-distributions
-          path: dist
+          name: complete-release-bundle
+          path: release
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
-          packages-dir: dist/
+          packages-dir: release/base/
 
   publish-native-cpu:
     name: Publish native CPU wheels to PyPI
@@ -450,12 +462,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: native-cpu-*
-          path: dist
-          merge-multiple: true
+          name: complete-release-bundle
+          path: release
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
-          packages-dir: dist/
+          packages-dir: release/cpu/
 
   publish-native-cuda:
     name: Publish native CUDA wheels to PyPI
@@ -470,9 +481,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: native-cuda-*
-          path: dist
-          merge-multiple: true
+          name: complete-release-bundle
+          path: release
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
-          packages-dir: dist/
+          packages-dir: release/cuda/

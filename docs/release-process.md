@@ -14,8 +14,8 @@
 同時驗證來源 metadata 與最終 wheels。
 
 `v0.6.0` tag 曾用於未完成的發布流程，沒有成為正式 PyPI release。既有 tag 一律不可變，
-不移動、不重用。本次發布使用 `v0.7.1`；GitHub Release notes 從上一個正式 release
-`v0.7.0` 開始產生（`release.yml` 的 `--notes-start-tag`），每次發布都要把它改成上一個
+不移動、不重用。本次發布使用 `v1.0.0`；GitHub Release notes 從上一個正式 release
+`v0.7.1` 開始產生（`release.yml` 的 `--notes-start-tag`），每次發布都要把它改成上一個
 正式 release 的 tag。
 
 ## Wheel 支援範圍
@@ -83,8 +83,10 @@ macOS CPU wheels 使用 `macos-15-intel`（x86-64）與 `macos-15`（Apple Silic
    Twine、metadata、artifact-set、CUDA SASS/PTX 實體檢查，以及無 GPU 的 clean
    install/import ABI capability smoke；GPU correctness 與效能不在 GitHub Actions
    執行，採用第 3 步的本機證據。
-8. 完整 artifact set 通過後才建立 GitHub Release。人工核准 PyPI 前，下載實際
-   CUDA artifacts 至固定 GPU 主機，對 artifact hash 執行最後 smoke。
+8. 驗證每個 Python／ABI／平台組合恰好一份，且無額外檔案。GitHub Release
+   與三個 PyPI jobs 都從同一份 `complete-release-bundle` 取檔，不覆寫
+   已發布的 GitHub Release。人工核准 PyPI 前，下載實際 CUDA artifacts 至
+   固定 GPU 主機，比對 artifact hash 並執行最後 smoke。
 9. 三個 PyPI publish jobs 分別等待對應 GitHub Environment 的人工核准，再透過
    Trusted Publishing/OIDC 發布；不儲存長效 API token。Native wheels 精確依賴同版
    base，因此 `pypi-native-cpu` 與 `pypi-native-cuda` 兩個 jobs 要等 `pypi`（base）
@@ -125,14 +127,14 @@ publisher（或既有 project publisher）的 owner、repository、workflow 與 
 CPU 使用者：
 
 ```bash
-python -m pip install renewable-huber-native-cpu==0.7.1
+python -m pip install renewable-huber-native-cpu==1.0.0
 python -c "from renewable_huber import RenewableHuberRegressor; print(RenewableHuberRegressor(backend='native_cpu', n_jobs=-1))"
 ```
 
 CUDA 12 使用者：
 
 ```powershell
-python -m pip install renewable-huber-native-cuda==0.7.1
+python -m pip install renewable-huber-native-cuda==1.0.0
 python -c "from renewable_huber import _native_cuda; print(_native_cuda.version()); print(_native_cuda.is_available())"
 ```
 

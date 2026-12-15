@@ -85,10 +85,21 @@ def main() -> int:
                     "m=RenewableHuberRegressor(backend='native_cpu',"
                     "fit_intercept=False,max_iter=20).fit(X,y); "
                     f"assert __version__=={base_metadata.version!r}; "
+                    "assert _native_cpu.version()['engine_version']==__version__; "
                     "assert _native_cpu.version()['abi_version']==1; "
                     "assert _native_cpu.version()['python_api_version']==2; "
                     "assert _native_cpu.version()['supports_engine_thread_pool']; "
-                    "assert m.predict(X).shape==(8,)"
+                    "assert _native_cpu.version()['implicit_intercept']; "
+                    "assert _native_cpu.version()['supports_l1_refine']; "
+                    "assert m.predict(X).shape==(8,); "
+                    "X=np.random.default_rng(7).normal(size=(96,3)); "
+                    "y=X[:,0]-0.5*X[:,1]+1.0; "
+                    "params=dict(penalty='l1',l1_refine=True,tol=1e-9,max_iter=500); "
+                    "native=RenewableHuberRegressor(backend='native_cpu',n_jobs=2,"
+                    "**params).fit(X,y); "
+                    "oracle=RenewableHuberRegressor(backend='numpy',**params).fit(X,y); "
+                    "assert native.diagnostics_.converged and native.n_jobs_==2; "
+                    "np.testing.assert_allclose(native.predict(X),oracle.predict(X),atol=1e-7)"
                 ),
             ],
             check=True,

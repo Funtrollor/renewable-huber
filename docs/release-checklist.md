@@ -3,7 +3,7 @@
 ## 每次 release 前
 
 - [ ] 目標版本尚未存在於 PyPI／TestPyPI，對應 Git tag 與 GitHub Release 也不存在。
-- [ ] 本次發布使用 `0.7.1`（tag `v0.7.1`）；既有 tag（包括未成功發布的 `v0.6.0`）
+- [ ] 本次發布使用 `1.0.0`（tag `v1.0.0`）；既有 tag（包括未成功發布的 `v0.6.0`）
       一律不移動、不重用。
 - [ ] Base、native CPU、native CUDA 使用相同的 PEP 440 版本。
 - [ ] Native distributions 精確依賴同版 `renewable-huber==X.Y.Z`。
@@ -27,6 +27,8 @@
 ## Artifact gate
 
 - [ ] Base wheel 與 sdist 通過 `twine check` 與 clean-install smoke test。
+- [ ] 以已發布的 0.7.1 wheel 寫入 checkpoint，新版 wheel 在獨立環境中成功
+      載入並續跑 16 組案例（相同 NumPy 版本，含權重、L1、截距與兩種精度）。
 - [ ] 20 個 CPU wheels 全數產生：Python 3.10–3.13 × 5 個 OS/architecture targets。
 - [ ] 8 個 CUDA 12 wheels 全數產生：Python 3.10–3.13 × Windows x86-64 與
       Linux x86-64（`manylinux_2_28`）。
@@ -36,7 +38,8 @@
       version、native ABI 與 capability metadata。
 - [ ] `cuobjdump` 證明 CUDA wheel 含 SM 75/80/86/89/90/120 SASS，且只有 SM 120
       PTX；使用者不需本機 `nvcc`。
-- [ ] 完整 artifact set 沒有重複檔名，且版本與 dependency contract 全部相符。
+- [ ] 使用 `--release-matrix` 驗證完整 artifact set；CPython／ABI／平台各組合
+      恰好一份，沒有多餘的檔案，且版本與 dependency contract 全部相符。
 - [ ] CPU wheels 與 matching base wheel 在 CI 乾淨環境可一起安裝並通過
       `pip check`；本機建置的 CUDA candidate wheel 已在固定 GPU 主機通過
       `smoke_test_cuda_wheels.py`。
