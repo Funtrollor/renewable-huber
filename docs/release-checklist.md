@@ -1,5 +1,8 @@
 # 發布檢查清單
 
+1.0.0 的逐項效能判定與本次環境例外記載於[發布驗證](validation.md)。
+稽核資料完整不表示嚴格門檻通過，例外也不適用於日後版本。
+
 ## 每次 release 前
 
 - [ ] 目標版本尚未存在於 PyPI／TestPyPI，對應 Git tag 與 GitHub Release 也不存在。

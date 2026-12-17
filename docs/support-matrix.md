@@ -1,5 +1,8 @@
 # v1.0.0 支援矩陣
 
+實機測試請參考[發布驗證](validation.md)與[效能波動診斷](measurement-variance.md)。
+支援某個組合不表示在該組合下必然快於參考後端。
+
 本頁描述目前程式碼的公開契約，不代表所有框架或硬體組合都經過同等程度的 CI 驗證。所有 backend 僅接受 `float32` 或 `float64`；套件不會暗中啟用 float16、bfloat16 或 Tensor Core reduced precision。
 
 ## 運算後端

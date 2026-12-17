@@ -141,6 +141,8 @@ jobs:
           python scripts/generate_native_golden.py --corpus v2 --check
       - name: Verify base/native release metadata contract
         run: python scripts/native/validate_release_artifacts.py --source-only
+      - name: Reproduce the 1.0 evidence and check file integrity (not a timing gate)
+        run: python -m scripts.benchmarks.audit_release_evidence
       - name: Verify CUDA C ABI struct layout
         # rh_cuda.h includes only <stdint.h>, so the layout static_asserts
         # compile without a GPU or a CUDA Toolkit. This is the cheapest place

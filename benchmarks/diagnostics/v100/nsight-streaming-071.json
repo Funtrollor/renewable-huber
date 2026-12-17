@@ -1,0 +1,365 @@
+{
+  "breakdown": {
+    "batch_count": 48,
+    "classes_fraction": {
+      "gpu_compute": 0.24345947914183233,
+      "h2d": 0.03529984420386605,
+      "launch_and_sync": 0.4366394902106423,
+      "other_copies": 0.01097682496482736,
+      "python_and_binding": 0.27362436147883196
+    },
+    "classes_milliseconds": {
+      "gpu_compute": 12.249066,
+      "h2d": 1.776025,
+      "launch_and_sync": 21.968444,
+      "other_copies": 0.552272,
+      "python_and_binding": 13.766738
+    },
+    "final_synchronize_milliseconds": 0.106169,
+    "h2d": {
+      "api_gigabytes_per_second": 0.006971445820366684,
+      "api_milliseconds": 1.669668,
+      "bytes": 11640,
+      "dma_gigabytes_per_second": 0.032957605307193764,
+      "dma_milliseconds": 0.353181,
+      "source_kind_bytes": {
+        "Pinned": 11640
+      }
+    },
+    "iterations": 189,
+    "line_search_rounds_per_iteration_upper_bound": 1.2857142857142858,
+    "native_segment_milliseconds": 36.545807,
+    "per_batch": {
+      "capture_info_polls": 30.6875,
+      "graph_launches": 0.0,
+      "kernels_executed": 44.25,
+      "launch_calls": 44.25,
+      "memcpy_calls": 20.0625,
+      "stream_synchronizations": 7.0625,
+      "wall_milliseconds": 1.0481780208333333
+    },
+    "per_iteration": {
+      "capture_info_polls": 7.7936507936507935,
+      "graph_launches": 0.0,
+      "kernels_executed": 11.238095238095237,
+      "launch_calls": 11.238095238095237,
+      "memcpy_calls": 5.095238095238095,
+      "stream_synchronizations": 1.7936507936507937,
+      "wall_milliseconds": 0.2662039417989418
+    },
+    "phase_ranges": true,
+    "python_and_binding_detail_milliseconds": {
+      "commit": 0.363855,
+      "input_validation": 11.375358,
+      "update_entry": 0.869901,
+      "update_exit": 0.606826
+    },
+    "wall_milliseconds": 50.312545
+  },
+  "kernels": {
+    "count": 2414,
+    "top": [
+      {
+        "count": 291,
+        "name": "void rh_cuda::<unnamed>::candidate_residual_loss_kernel<float>(const rh_cuda::CandidateRoundParameters<T1> *, const T1 *, const T1 *, const T1 *, const T1 *, T1 *, double *, const double *, double *, unsigned int *, long long, long long, int, T1)",
+        "total_milliseconds": 5.702724
+      },
+      {
+        "count": 378,
+        "name": "void gemvNSP_kernel<float, float, float, float, (int)1, (int)32, (int)4, (int)1024, (bool)0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<float>, float>>(T10)",
+        "total_milliseconds": 1.692218
+      },
+      {
+        "count": 291,
+        "name": "void rh_cuda::<unnamed>::candidate_terms_kernel<float>(const rh_cuda::CandidateRoundParameters<T1> *, const T1 *, const T1 *, const T1 *, const T1 *, const T1 *, const T1 *, T1 *, double *, long long, long long)",
+        "total_milliseconds": 1.550137
+      },
+      {
+        "count": 48,
+        "name": "void cutlass::Kernel2<cutlass_80_simt_sgemm_64x64_8x5_nt_align1>(T1::Params)",
+        "total_milliseconds": 1.319322
+      },
+      {
+        "count": 96,
+        "name": "cupy_isfinite__float32_bool",
+        "total_milliseconds": 0.75734
+      },
+      {
+        "count": 48,
+        "name": "void rh_cuda::<unnamed>::append_intercept_kernel<float>(const T1 *, T1 *, long long, long long)",
+        "total_milliseconds": 0.46256
+      },
+      {
+        "count": 48,
+        "name": "void rh_cuda::<unnamed>::weight_design_kernel<float>(const T1 *, const T1 *, const T1 *, T1 *, long long, long long)",
+        "total_milliseconds": 0.452509
+      },
+      {
+        "count": 237,
+        "name": "void cublasLt::splitKreduce_kernel<(int)32, (int)16, int, float, float, float, float, (bool)0, float, float, float, (bool)1, (bool)0, (bool)0, (bool)0>(cublasLt::cublasSplitKParams<T6>, const T4 *, const T10 *, T9 *, T5 *, const T6 *, const T6 *, const T11 *, const T4 *, T11 *, void *, long long, T6 *, int *, T6 *, T6 *, const T6 *, const T6 *, const T6 *, const T6 *, const T6 *)",
+        "total_milliseconds": 0.401246
+      },
+      {
+        "count": 96,
+        "name": "cupy_cub_all_pass1",
+        "total_milliseconds": 0.249791
+      },
+      {
+        "count": 189,
+        "name": "void rh_cuda::<unnamed>::weighted_huber_score_kernel<float>(const T1 *, const T1 *, T1 *, long long, T1)",
+        "total_milliseconds": 0.154879
+      },
+      {
+        "count": 189,
+        "name": "void rh_cuda::<unnamed>::subtract_kernel<float>(const T1 *, const T1 *, T1 *, long long)",
+        "total_milliseconds": 0.149408
+      },
+      {
+        "count": 168,
+        "name": "void rh_cuda::<unnamed>::axpby_kernel<float>(const T1 *, T1, const T1 *, T1, T1 *, long long)",
+        "total_milliseconds": 0.131743
+      },
+      {
+        "count": 96,
+        "name": "void asum_kernel<int, float, float>(cublasAsumParams<T2, T3>)",
+        "total_milliseconds": 0.107456
+      },
+      {
+        "count": 96,
+        "name": "cupy_cub_all_pass2",
+        "total_milliseconds": 0.094783
+      },
+      {
+        "count": 48,
+        "name": "void rh_cuda::<unnamed>::residual_score_curvature_kernel<float>(const T1 *, T1 *, T1 *, T1 *, long long, T1, T1)",
+        "total_milliseconds": 0.049632
+      }
+    ],
+    "total_milliseconds": 13.35274
+  },
+  "memcopies": [
+    {
+      "bytes": 271584,
+      "count": 531,
+      "kind": "Device-to-Host",
+      "total_milliseconds": 0.423486
+    },
+    {
+      "bytes": 20616,
+      "count": 295,
+      "kind": "Host-to-Device",
+      "total_milliseconds": 0.354397
+    },
+    {
+      "bytes": 31284,
+      "count": 237,
+      "kind": "Device-to-Device",
+      "total_milliseconds": 0.184416
+    }
+  ],
+  "nvtx": {
+    "range_count": 3,
+    "range_prefix": "profile/repeat-",
+    "window_milliseconds": 50.543727
+  },
+  "runtime_api": [
+    {
+      "count": 440,
+      "name": "cudaStreamSynchronize_v3020",
+      "total_milliseconds": 13.798736
+    },
+    {
+      "count": 1063,
+      "name": "cudaMemcpyAsync_v3020",
+      "total_milliseconds": 12.863954
+    },
+    {
+      "count": 2078,
+      "name": "cudaLaunchKernel_v7000",
+      "total_milliseconds": 11.293182
+    },
+    {
+      "count": 336,
+      "name": "cuLaunchKernel",
+      "total_milliseconds": 2.056133
+    },
+    {
+      "count": 381,
+      "name": "cudaEventRecord_v3020",
+      "total_milliseconds": 0.740289
+    },
+    {
+      "count": 1473,
+      "name": "cuStreamGetCaptureInfo_v2",
+      "total_milliseconds": 0.084663
+    },
+    {
+      "count": 96,
+      "name": "cudaStreamWaitEvent_v3020",
+      "total_milliseconds": 0.08023
+    },
+    {
+      "count": 96,
+      "name": "cudaEventCreateWithFlags_v3020",
+      "total_milliseconds": 0.073031
+    },
+    {
+      "count": 96,
+      "name": "cudaEventDestroy_v3020",
+      "total_milliseconds": 0.045002
+    },
+    {
+      "count": 96,
+      "name": "cudaStreamIsCapturing_v10000",
+      "total_milliseconds": 0.02964
+    },
+    {
+      "count": 48,
+      "name": "cuKernelGetFunction",
+      "total_milliseconds": 0.012453
+    }
+  ],
+  "schema": "renewable-huber-nsys-summary",
+  "schema_version": 3,
+  "source": "build\\investigate\\ns071\\native-float32-l1-device-1000000x32-b65536-sweep-seed45-systems.sqlite",
+  "synchronizations": [
+    {
+      "count": 536,
+      "kind": "Stream wait sync",
+      "total_milliseconds": 13.74197
+    }
+  ],
+  "workload_metadata": {
+    "all_batches_converged": true,
+    "batch_iterations": [
+      [
+        7,
+        3,
+        4,
+        4,
+        3,
+        2,
+        3,
+        3,
+        3,
+        3,
+        8,
+        3,
+        2,
+        3,
+        7,
+        5
+      ],
+      [
+        7,
+        3,
+        4,
+        4,
+        3,
+        2,
+        3,
+        3,
+        3,
+        3,
+        8,
+        3,
+        2,
+        3,
+        7,
+        5
+      ],
+      [
+        7,
+        3,
+        4,
+        4,
+        3,
+        2,
+        3,
+        3,
+        3,
+        3,
+        8,
+        3,
+        2,
+        3,
+        7,
+        5
+      ]
+    ],
+    "benchmark_harness_git_revision": "ae66ef4e73acc5ac3ba98bd18f505268efbf2d00",
+    "configuration": {
+      "batch_size": 65536,
+      "batches": 16,
+      "cuda_fast_math": false,
+      "cuda_graphs": false,
+      "dataset": "sweep",
+      "dtype": "float32",
+      "engine": "native_cuda",
+      "engine_prime_runs": 1,
+      "features": 32,
+      "includes_engine_initialization": false,
+      "input_location": "device",
+      "max_iter": 100,
+      "penalty": "l1",
+      "phase_ranges": true,
+      "repeat_state_reset": "restore_empty_state_outside_timing",
+      "repeats": 3,
+      "resident_engine": true,
+      "samples": 1000000,
+      "seed": 45,
+      "tol": 1e-06,
+      "warmup": 2
+    },
+    "cuda_features": {
+      "cuda_graphs_enabled": false,
+      "cuda_graphs_requested": false,
+      "fast_math_enabled": false,
+      "fast_math_requested": false,
+      "graph_captures": 0,
+      "graph_fallbacks": 0,
+      "graph_replays": 0
+    },
+    "cuda_runtime": 12090,
+    "cupy": "14.2.0",
+    "dataset_sha256": "e19a7af7c27b1e09aca9eadb85d24d368d2200516b73684b83ac8d37f075e276",
+    "elapsed_seconds": [
+      0.016582799995376263,
+      0.01710610000009183,
+      0.01673589999700198
+    ],
+    "git_revision": "835cdfd4c9ff86c9cf22c2d5116c49aeb5074330",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "gpu_compute_capability": "12.0",
+    "iteration_counts": [
+      63,
+      63,
+      63
+    ],
+    "native_cuda_abi": {
+      "abi_version": 2,
+      "cuda_available": true,
+      "cuda_graphs": "opt_in_best_effort",
+      "device_count": 1,
+      "device_input": "dlpack",
+      "device_predict": "dlpack",
+      "driver_version": 13050,
+      "engine_version": "0.7.1",
+      "fast_math": "opt_in_float32_tf32",
+      "initial_state": "canonical_empty",
+      "python_api_version": 4,
+      "runtime_version": 12090,
+      "supported_penalties": [
+        "none",
+        "l1"
+      ],
+      "supports_cuda_graphs": true,
+      "supports_fast_math": true
+    },
+    "numpy": "2.4.6",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.0",
+    "schema": "renewable-huber-nsight-profile",
+    "schema_version": 2
+  }
+}

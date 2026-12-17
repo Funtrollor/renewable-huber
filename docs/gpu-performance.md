@@ -1,5 +1,9 @@
 # CUDA performance path
 
+See [1.0 validation](validation.md) and the
+[timing variance investigation](measurement-variance.md) for the current
+paired captures, device controls and profiling results. N5 below is historical.
+
 `backend="cupy"` keeps arrays, model coefficients, and the renewable information
 matrix on the active CUDA device. The default numerical contract remains strict
 `float32` or `float64`; this path does not silently enable reduced-precision
@@ -65,13 +69,15 @@ bash scripts/setup-wsl-venv.sh --profile cuda-full
 ```
 
 For a release candidate, the required `cuda` profile is only the first gate.
-On the exact release SHA, also run CUDA C ABI CTest, clean-install/smoke all
-three CPython candidate CUDA wheels, capture the schema-v2 standard shape
-sweep, and run the interleaved A/B performance gate. Retain the commit SHA,
-environment fingerprint, JSON output and SHA-256 outside Git. After the release
-workflow builds the final wheels, repeat the smoke against those downloaded
-artifacts before approving PyPI. PR and general CI workflows do not run GPU
-runtime tests.
+On the exact release SHA, also run CUDA C ABI CTest, clean-install/smoke
+the candidate wheels across CPython 3.10–3.13, capture the schema-v2 standard
+shape sweep, and run the interleaved A/B performance gate. Record the exact
+revisions for the measured kernels and harness separately from packaging-only
+changes. Keep the environment fingerprint, JSON output and SHA-256, including
+private host snapshots, locally. See [1.0 validation](validation.md) for the
+publishable records and limitations. After the release workflow builds the
+final wheels, repeat the smoke against those downloaded artifacts before
+approving PyPI. PR and general CI workflows do not run GPU runtime tests.
 
 The `cuda` profile is *required*: it probes CuPy and the native CUDA extension
 for a real device before loading anything and exits with status 2 when either

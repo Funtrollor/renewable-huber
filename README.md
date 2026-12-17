@@ -262,16 +262,17 @@ data/                    # 本地研究資料，不打包、不上傳 PyPI
 
 ## Native 效能基線
 
-固定 Ryzen 9 9900X／24-thread Rayon 的 schema-v2 cold baseline 中，Rust CPU
-在 32 組 shape／dtype／penalty／operation 配對上相對 NumPy 為
-**1.38×–7.86×**（中位數 1.81×）。固定 RTX 5070 Ti 的 matched cold baseline
-中，native CUDA 相對同 transport CuPy：host input 為 **1.04×–1.96×**
-（中位數 1.35×），DLPack device input 為 **1.06×–2.04×**（中位數 1.53×）。
+在 Ryzen 9 9900X（24 執行緒）上，1.0 候選核心以 `partial_fit` 跑完
+16 組資料流，含新建模型的 cold 測試全部通過。Rust CPU 相對 NumPy 的
+中位加速為 **2.21×**，相對 0.7.1 為 **1.18×**。重用引擎的 steady
+測試有 3 組舊版計時波動超標，保留為診斷資料。
 
-這些是特定硬體、BLAS、driver、shape、lifecycle 與 transport 下的核准結果，
-不是所有電腦的保證。GPU 在本機同 binary 可有約 2%–19% 漂移，小於約 10% 的
-差距不應解讀為確定加速；正式比較必須使用配對交錯 runner。原始 JSON 與測量
-契約見 [native performance policy](https://github.com/Funtrollor/renewable-huber/blob/main/docs/native-performance-policy.md)。
+在 RTX 5070 Ti 的 cold 測試中，原生 CUDA 與 0.7.1 的時間比約為
+**1.00×**，未見可辨識的版本加速。參考端 CuPy 的主機與裝置輸入
+分開比較。測試環境、BLAS 執行緒與主機排程都會影響結果。
+請參閱[完整驗證與原始資料](https://github.com/Funtrollor/renewable-huber/blob/main/docs/validation.md)、
+[波動原因](https://github.com/Funtrollor/renewable-huber/blob/main/docs/measurement-variance.md)及
+[測量契約](https://github.com/Funtrollor/renewable-huber/blob/main/docs/native-performance-policy.md)。
 
 ## 文件與研究來源
 

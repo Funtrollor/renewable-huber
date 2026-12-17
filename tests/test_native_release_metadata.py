@@ -187,6 +187,10 @@ class NativeReleaseMetadataTests(unittest.TestCase):
         self.assertIn("['python_api_version']==4", import_only)
         self.assertIn("['engine_version']==__version__", import_only)
         self.assertIn("['supports_l1_refine']", import_only)
+        for program in (import_only, full):
+            compile(program, "<smoke>", "exec")
+            self.assertIn("runtime.pip_libraries(runtime.nvidia_roots()", program)
+            self.assertIn("p.is_relative_to(Path(sys.prefix))", program)
 
     def test_cuda_device_code_stays_whole_program_so_wheels_keep_ptx(self) -> None:
         # The release workflow proves the shipped wheel carries SM 120 PTX, but

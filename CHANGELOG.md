@@ -7,7 +7,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for th
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-15
+## [1.0.0] - 2026-12-18
 
 ### Added
 
@@ -17,6 +17,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for th
   solver and the frozen numerical references are unchanged.
 - A reproducible independent SciPy solver, contamination, real-data and
   checkpoint-resume check in `scripts/validate_statistics.py`.
+- Replayable fixed-host evidence in `docs/validation.md` and an investigation
+  of resource lifetime, worker scaling, BLAS and GPU timing variability in
+  `docs/measurement-variance.md`. Timing rejections remain diagnostic only.
 - Cross-version checkpoint verification against the published 0.7.1 wheel
   and a release gate for each Python ABI and platform combination.
 - `predict_device` returns a CuPy, PyTorch or eager TensorFlow GPU vector
@@ -25,6 +28,12 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for th
 
 ### Fixed
 
+- Avoid reference cycles in cached backend capabilities. Discarding a model
+  now releases its CPU/CUDA engine even when cyclic GC is disabled. The cold
+  A/B harness releases legacy caches outside both variants' timed intervals.
+- Record the process affinity mask in benchmark comparisons and the measured
+  and harness revisions in Nsight traces. Restore the correct empty-state
+  token before tracing and bound speculative rounds, not candidate count.
 - Reject non-finite updates before advancing the stream, including finite
   inputs whose final Gram matrix overflows. Preserve double precision for
   Python values passed to the TensorFlow backend.

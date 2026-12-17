@@ -46,6 +46,7 @@ jobs:
           python scripts/run_test_profile.py --check
           python scripts/run_test_profile.py core --verbose
           python scripts/run_test_profile.py performance --verbose
+          python -m scripts.benchmarks.audit_release_evidence
           python -m unittest discover -s tests -v
           ruff check src tests scripts
           ruff format --check src tests scripts

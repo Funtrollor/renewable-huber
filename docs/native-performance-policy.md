@@ -11,6 +11,13 @@ they are not the runtime dispatcher. Runtime CPU selection uses a small paired
 probe ladder, an execution-context signature and a conservative ratio model;
 see [the CPU auto-dispatch RFC](cpu-auto-dispatch-rfc.md).
 
+For 1.0, see [release validation](validation.md) and the
+[fixed-work variance investigation](measurement-variance.md). Accepted baselines
+and rejected or exploratory diagnostics are kept in separate directories.
+The integrity audit verifies that each recorded verdict is reproducible. The
+strict per-capture verifier still exits nonzero on a failed report. Neither
+command promotes records or changes the dispatch policy.
+
 ## Measurement contract
 
 Run `scripts/benchmarks/benchmark_shape_sweep.py` with schema version 2. A

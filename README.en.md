@@ -310,17 +310,18 @@ data/                    # local research data, never packaged or uploaded to Py
 
 ## Native performance baselines
 
-In the schema-v2 cold baseline on a fixed Ryzen 9 9900X with a 24-thread Rayon pool, Rust CPU
-is **1.38×–7.86×** (median 1.81×) relative to NumPy across 32 shape/dtype/penalty/operation
-pairs. In the matched cold baseline on a fixed RTX 5070 Ti, native CUDA relative to CuPy on the
-same transport is **1.04×–1.96×** (median 1.35×) for host input and **1.06×–2.04×**
-(median 1.53×) for DLPack device input.
+On a Ryzen 9 9900X (24 threads), the 1.0 candidate core passed all 16 cold
+`partial_fit` stream cases, including estimator construction. Rust CPU's
+median speedup was **2.21×** over NumPy and **1.18×** over 0.7.1. Three
+steady cases exceeded the timing variability limit on the older build;
+the steady run remains diagnostic only.
 
-These are approved results for specific hardware, BLAS, driver, shape, lifecycle and transport,
-not a guarantee for every computer. The GPU can drift by about 2%–19% for the same binary on this
-host, so a difference below about 10% should not be read as a definite speed-up; formal
-comparisons must use the paired interleaved runner. The raw JSON and the measurement contract are
-in the [native performance policy](docs/native-performance-policy.md).
+On an RTX 5070 Ti, the cold native CUDA ratio to 0.7.1 was about **1.00×**:
+no measurable version speedup. Comparisons with CuPy separate host and
+device input. The results depend on the workload, BLAS configuration and
+host scheduling. See [release validation and raw data](docs/validation.md),
+[variance analysis](docs/measurement-variance.md) and the
+[measurement contract](docs/native-performance-policy.md).
 
 ## Documentation and research sources
 

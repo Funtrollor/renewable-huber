@@ -203,6 +203,7 @@ _LEAF_PROFILES: tuple[Profile, ...] = (
             "tests.test_benchmark_interleaved_regression",
             "tests.test_benchmark_performance_policy",
             "tests.test_benchmark_profiling",
+            "tests.test_benchmark_release_evidence",
             "tests.test_benchmark_sampling_plan",
         ),
         requirements=("numpy",),

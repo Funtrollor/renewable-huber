@@ -32,9 +32,19 @@ def _assert_native_legal_files(wheel: Path) -> None:
 
 
 def _smoke_program(version: str, *, import_only: bool) -> str:
+    # Verify the wheel-supplied runtime even on build hosts where a full
+    # system toolkit could otherwise hide an absent or renamed library.
     common = (
+        "import os, sys; "
+        "from pathlib import Path; "
         "import numpy as np; "
         "from renewable_huber import RenewableHuberRegressor, __version__; "
+        "from renewable_huber import _cuda_runtime as runtime; "
+        "libs, folder = ((runtime.WINDOWS_LIBRARIES, 'bin') if os.name == 'nt' "
+        "else (runtime.LINUX_LIBRARIES, 'lib')); "
+        "paths = runtime.pip_libraries(runtime.nvidia_roots(), libs, folder); "
+        "assert paths and all(p.is_relative_to(Path(sys.prefix)) for p in paths), "
+        "'incomplete pip CUDA runtime under the smoke environment'; "
         "from renewable_huber import _native_cuda; "
         f"assert __version__=={version!r}; "
         "assert _native_cuda.version()['engine_version']==__version__; "
@@ -115,6 +125,7 @@ def main() -> int:
         subprocess.run(
             [
                 str(python),
+                "-I",
                 "-c",
                 _smoke_program(base_metadata.version, import_only=args.import_only),
             ],

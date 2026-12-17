@@ -75,6 +75,7 @@ def main() -> int:
         subprocess.run(
             [
                 str(python),
+                "-I",
                 "-c",
                 (
                     "import numpy as np; "
