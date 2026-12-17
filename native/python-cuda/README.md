@@ -2,10 +2,10 @@
 
 Optional Rust/CUDA 12 engine for
 [`renewable-huber`](https://github.com/Funtrollor/renewable-huber). Version
-0.7.1 requires exactly `renewable-huber==0.7.1`.
+1.0.0 requires exactly `renewable-huber==1.0.0`.
 
 ```powershell
-python -m pip install renewable-huber-native-cuda==0.7.1
+python -m pip install renewable-huber-native-cuda==1.0.0
 ```
 
 Release wheels cover CPython 3.10–3.13 on Windows x86-64 and Linux x86-64
@@ -39,7 +39,9 @@ zero-copy export.
 
 `predict` accepts host arrays and, since Python API 4, the same CUDA DLPack
 tensors, which it reads in place on the engine stream; the result is always a
-NumPy array. The engine implements `penalty="none"` and `penalty="l1"` (C ABI
+NumPy array. For a result in the same framework on the same GPU, call
+`predict_device(X)`. It sends only the fitted coefficient vector to the
+device and uses the input framework for the projection. The engine implements `penalty="none"` and `penalty="l1"` (C ABI
 2) and is always selected explicitly; `backend="auto"` never chooses native
 CUDA. See the project
 [support matrix](https://github.com/Funtrollor/renewable-huber/blob/main/docs/support-matrix.md)

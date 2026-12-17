@@ -1,5 +1,9 @@
 """Summarize an Nsight Systems SQLite export inside selected NVTX ranges.
 
+Schema 3 reports an upper bound on line-search *rounds* per iteration,
+not the number of candidates in a speculative round. It distinguishes
+legacy restores inside the first batch from the shared sweep reset.
+
 Besides the per-name totals, schema 2 adds a wall-clock breakdown of every
 ``profile/batch-*`` range (one ``partial_fit`` call). Each batch is cut at the
 first and last CUDA API call inside its ``phase/update`` range (or the batch
@@ -252,15 +256,26 @@ def _breakdown(
         }
         configuration = (metadata or {}).get("configuration", {})
         if configuration.get("engine") == "native_cuda":
-            # The native solvers synchronize once per line-search candidate,
-            # once for the initial objective and once at completion. A
-            # resident-engine repeat restores empty state on its first batch,
-            # which adds one synchronization per repeat. The LU and SVD
-            # fallbacks add their own, so this is exact for the Cholesky path.
-            restores = int(configuration.get("repeats", 0))
-            candidates = counts["stream_synchronizations"] - 2 * batch_count - restores
-            result["line_search_candidates_per_iteration"] = candidates / iterations
+            # One host wait per *round*, which may evaluate several candidates.
+            # Additional fallback waits make this an upper bound. Old traces
+            # included one redundant first-batch restore per repeat; new ones
+            # restore the same state token before entering the timed region.
+            result["line_search_rounds_per_iteration_upper_bound"] = _round_bound(
+                counts["stream_synchronizations"], batch_count, iterations, configuration
+            )
     return result
+
+
+def _round_bound(
+    synchronizations: int, batches: int, iterations: int, configuration: dict[str, Any]
+) -> float | None:
+    outside = configuration.get("repeat_state_reset") == "restore_empty_state_outside_timing"
+    restores = 0 if outside else int(configuration.get("repeats", 0))
+    # Initial objective and final state export each synchronize once per batch.
+    rounds = synchronizations - 2 * batches - restores
+    if rounds < 0 or iterations <= 0:
+        return None
+    return rounds / iterations
 
 
 def summarize(
@@ -352,7 +367,7 @@ def summarize(
         source = str(report)
     return {
         "schema": "renewable-huber-nsys-summary",
-        "schema_version": 2,
+        "schema_version": 3,
         "source": source,
         "nvtx": {
             "range_prefix": range_prefix,

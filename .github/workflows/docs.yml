@@ -2,10 +2,8 @@ name: Docs
 
 # Every pull request and every push to main builds the MkDocs site with
 # --strict, so a broken link or a missing snippet region fails review instead
-# of the published site. Deploying is manual: GitHub Pages is not enabled on
-# the repository yet, and an automatic deploy on main would fail every push
-# until it is. Enable Pages with "GitHub Actions" as the source, then run this
-# workflow from main with "Run workflow".
+# of the published site. Deployment stays manual: run the workflow on main
+# after the corresponding packages are available from PyPI.
 on:
   push:
     branches:

@@ -15,7 +15,7 @@ update runs. Every backend shares one numerical contract; the
 | `"tensorflow"` | CPU or CUDA, eager execution only | the `gpu-tensorflow` extra |
 
 The examples on this page assume
-`from renewable_huber import RenewableHuberRegressor` and the placeholder
+`from renewable_huber import RenewableHuberRegressor` and the example
 batches `X_batch`, `y_batch`, `X_train`, `y_train` and `X_test` from the
 [Quick start](quickstart.md).
 

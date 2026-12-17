@@ -18,13 +18,14 @@ resolve against the including page there, and `mkdocs build --strict` fails.
 <!-- --8<-- [start:intro] -->
 `renewable-huber` is a Renewable Huber Regression package for streaming data. It implements robust linear regression based on the Huber loss, and while processing batches it retains only the coefficients and an accumulated information matrix, never every historical observation.
 
-The latest version is **0.7.1**, published on [PyPI](https://pypi.org/project/renewable-huber/), but the package is still in **pre-alpha** development. It provides RHE and L1-penalised RPSHE updates on NumPy/CPU, Rust/Rayon native CPU, CuPy/CUDA, Rust/CUDA native, PyTorch and TensorFlow (CPU/CUDA), resumable `.npz` checkpoints, and integration with pandas and scikit-learn Pipeline/model-selection tools. Run `renewable-huber --version` to see the installed version.
+**1.0.0** is the first stable release of the Python API. Install it from [PyPI](https://pypi.org/project/renewable-huber/). It provides RHE and L1-penalised RPSHE updates on NumPy/CPU, Rust/Rayon native CPU, CuPy/CUDA, Rust/CUDA native, PyTorch and TensorFlow (CPU/CUDA), resumable `.npz` checkpoints, and integration with pandas and scikit-learn Pipeline/model-selection tools. Run `renewable-huber --version` to see the installed version.
 <!-- --8<-- [end:intro] -->
 
 <!-- --8<-- [start:auto-dispatch] -->
 `backend="auto"` follows predictable device rules: it chooses CuPy only when `device="cuda"` is set explicitly and otherwise stays on the CPU. On the CPU, `auto` still defaults to NumPy; it switches to `native_cpu` only when the batch is large enough and a runtime measurement on this machine shows that the Rust native CPU engine is clearly faster. The decision rests entirely on live measurements of **the current host and the current execution environment**: it never reads a CPU model string and never writes a cache file. Measurements live only in memory and are valid only for the execution environment in which they were taken: they are discarded as soon as the CPU affinity mask (not just the core count), the `*_NUM_THREADS` settings, or the effective BLAS/OpenMP thread-pool sizes observable through optional `threadpoolctl` change, and a child process after `fork` also clears them and measures again. Within one execution environment the same shape always gets the same answer, regardless of what other estimators asked before. Any failure along the way (a missing extension, an engine that cannot be constructed, insufficient measurements, or any ordinary exception raised by a native engine that `auto` selected) quietly falls back to NumPy.
 <!-- --8<-- [end:auto-dispatch] -->
 
+See the [upgrade and compatibility guide](docs/guide/compatibility.md).
 For details and cost bounds, see the [CPU auto-dispatch RFC](docs/cpu-auto-dispatch-rfc.md).
 
 <!-- --8<-- [start:auto-frameworks] -->
@@ -52,10 +53,10 @@ explicitly, or let CPU `auto` select it when its conservative measurement passes
 Install the matching native wheel directly; it depends on exactly the same version of the base package:
 
 ```powershell
-python -m pip install renewable-huber-native-cpu==0.7.1
+python -m pip install renewable-huber-native-cpu==1.0.0
 ```
 
-The 0.7.1 release wheels cover CPython 3.10–3.13, Windows x86-64, Linux
+The 1.0.0 release wheels cover CPython 3.10–3.13, Windows x86-64, Linux
 x86-64/aarch64 and macOS x86-64/Apple Silicon. Regular users do not need to install Rust or
 compile the extension locally.
 <!-- --8<-- [end:native-cpu-install] -->
@@ -70,6 +71,7 @@ native_model = RenewableHuberRegressor(
     dtype="float64",
     n_jobs=-1,  # or a positive integer, e.g. n_jobs=8
 )
+# X_train and y_train are generated in Quick start below.
 native_model.fit(X_train, y_train)
 ```
 
@@ -100,8 +102,8 @@ Install the extra that matches your use case:
 | TensorFlow | `python -m pip install "renewable-huber[gpu-tensorflow]"` |
 <!-- --8<-- [end:extras] -->
 
-The GPU extras install only the corresponding framework; they do not install the NVIDIA driver or
-the CUDA runtime for you. First check compatibility between the framework, operating system,
+Each GPU extra requests a framework, not the NVIDIA driver. Runtime libraries depend on
+the framework distribution and platform. Check compatibility between the framework, operating system,
 Python and GPU driver; see the [support matrix](docs/support-matrix.md) for detailed limits.
 
 For development from source:
@@ -117,8 +119,15 @@ python -m pip install -e ".[dev]"
 import numpy as np
 from renewable_huber import RenewableHuberRegressor
 
-model = RenewableHuberRegressor(penalty="l1", lambda_scale=0.5)
+rng = np.random.default_rng(42)
+X = rng.normal(size=(600, 3))
+y = X @ np.array([2.0, -1.0, 0.5]) + rng.normal(scale=0.1, size=600)
+y[::25] += 20.0
+X_train, y_train = X[:500], y[:500]
+X_test, y_test = X[500:], y[500:]
+data_stream = zip(np.split(X_train, 5), np.split(y_train, 5))
 
+model = RenewableHuberRegressor(penalty="l1", lambda_scale=0.5)
 for X_batch, y_batch in data_stream:
     model.partial_fit(X_batch, y_batch)
 
@@ -129,6 +138,11 @@ model.save("checkpoints/model.npz")
 restored = RenewableHuberRegressor.load("checkpoints/model.npz")
 assert np.allclose(prediction, restored.predict(X_test))
 ```
+
+The example processes five batches and holds out the last 100 rows. For tight
+L1 tolerances use `penalty="l1", dtype="float64", l1_refine=True, tol=1e-9,
+max_iter=500`. Check `model.diagnostics_.converged` after each batch. The
+default retains the original stopping rule.
 <!-- --8<-- [end:quickstart] -->
 
 <!-- --8<-- [start:cupy] -->
@@ -144,11 +158,11 @@ gpu_prediction = gpu_model.predict(cp.asarray(X_test))  # cupy.ndarray, not copi
 <!-- --8<-- [end:cupy] -->
 
 <!-- --8<-- [start:native-cuda-install] -->
-The CUDA 12 plugin wheel can be installed directly. 0.7.1 provides Windows x86-64 and Linux
+The CUDA 12 plugin wheel can be installed directly. 1.0.0 provides Windows x86-64 and Linux
 x86-64 (`manylinux_2_28`) wheels for CPython 3.10–3.13:
 
 ```powershell
-python -m pip install renewable-huber-native-cuda==0.7.1
+python -m pip install renewable-huber-native-cuda==1.0.0
 ```
 
 The wheel already contains the native extension compiled for the supported GPU architectures, so
@@ -166,6 +180,8 @@ whole-batch engine, which consumes CuPy, PyTorch CUDA or TensorFlow eager GPU ba
 through DLPack with no host staging at any point:
 
 ```python
+import cupy as cp
+
 native_gpu = RenewableHuberRegressor(
     backend="native_cuda",
     device="cuda",
@@ -174,11 +190,15 @@ native_gpu = RenewableHuberRegressor(
     cuda_graphs=True,  # opt-in; falls back safely when capture is unavailable
     cuda_fast_math=False,  # opt-in TF32; strict float32 by default
 )
-native_gpu.partial_fit(cp.asarray(X_batch), cp.asarray(y_batch))
-gpu_prediction = native_gpu.predict(cp.asarray(X_test))  # reads device X in place, returns NumPy
+X_gpu = cp.asarray(X_batch, dtype=cp.float32, order="C")
+y_gpu = cp.asarray(y_batch, dtype=cp.float32, order="C")
+test_gpu = cp.asarray(X_test, dtype=cp.float32, order="C")
+native_gpu.partial_fit(X_gpu, y_gpu)
+gpu_prediction = native_gpu.predict_device(test_gpu)  # cupy.ndarray
+host_prediction = native_gpu.predict(test_gpu)  # numpy.ndarray
 ```
 
-The 0.7.1 native CUDA engine (C ABI 2/Python API 4) supports `penalty="none"` and
+The 1.0.0 native CUDA engine (C ABI 2/Python API 4) supports `penalty="none"` and
 `penalty="l1"`; L1 uses the same LAMM proximal-gradient update as NumPy and Rust CPU, and
 checkpoints can be resumed across all three engines.
 
@@ -194,6 +214,10 @@ performs the necessary producer synchronization, but still does not copy storage
 `predict` also accepts CUDA DLPack tensors that meet the same conditions: the engine reads X in
 place on its own stream (appending the intercept column on the device when needed), only the
 `n_rows` predictions come back to the host, and the return type remains `numpy.ndarray`.
+
+Use `predict_device` to get a GPU vector in the same input framework. This
+uploads only the fitted coefficients and runs the projection with the
+framework's own operations. `score` also accepts same-framework GPU inputs.
 
 <!-- --8<-- [end:native-cuda-usage] -->
 
@@ -242,8 +266,10 @@ prediction = pipeline.predict(X_test)
 `numpy.ndarray` and tabular objects with `.to_numpy()` (such as `pandas.DataFrame` / `Series`) can be used directly as input. When a DataFrame has string column names, later DataFrame batches and predictions must keep the same names in the same order. `fit`, `partial_fit` and `score` support a non-negative `sample_weight`:
 
 ```python
-model.partial_fit(X_batch, y_batch, sample_weight=batch_weights)
-weighted_r2 = model.score(X_test, y_test, sample_weight=test_weights)
+train_weights = np.linspace(0.5, 1.5, len(y_train))
+test_weights = np.ones_like(y_test)
+weighted = RenewableHuberRegressor().fit(X_train, y_train, sample_weight=train_weights)
+weighted_r2 = weighted.score(X_test, y_test, sample_weight=test_weights)
 ```
 
 Weights have frequency-weight semantics: an integer weight is equivalent to repeating the observation, and an all-zero batch is rejected. A SciPy sparse matrix is never densified behind your back; assess the memory cost and call `X.toarray()` explicitly.
@@ -254,7 +280,7 @@ A checkpoint restores its original backend by default, and can also be migrated 
 
 ```python
 cpu_model = RenewableHuberRegressor.load(
-    "checkpoints/gpu-model.npz",
+    "checkpoints/model.npz",
     backend="numpy",
     device="cpu",
     dtype="float64",
@@ -284,17 +310,18 @@ data/                    # local research data, never packaged or uploaded to Py
 
 ## Native performance baselines
 
-In the schema-v2 cold baseline on a fixed Ryzen 9 9900X with a 24-thread Rayon pool, Rust CPU
-is **1.38×–7.86×** (median 1.81×) relative to NumPy across 32 shape/dtype/penalty/operation
-pairs. In the matched cold baseline on a fixed RTX 5070 Ti, native CUDA relative to CuPy on the
-same transport is **1.04×–1.96×** (median 1.35×) for host input and **1.06×–2.04×**
-(median 1.53×) for DLPack device input.
+On a Ryzen 9 9900X (24 threads), the 1.0 candidate core passed all 16 cold
+`partial_fit` stream cases, including estimator construction. Rust CPU's
+median speedup was **2.21×** over NumPy and **1.18×** over 0.7.1. Three
+steady cases exceeded the timing variability limit on the older build;
+the steady run remains diagnostic only.
 
-These are approved results for specific hardware, BLAS, driver, shape, lifecycle and transport,
-not a guarantee for every computer. The GPU can drift by about 2%–19% for the same binary on this
-host, so a difference below about 10% should not be read as a definite speed-up; formal
-comparisons must use the paired interleaved runner. The raw JSON and the measurement contract are
-in the [native performance policy](docs/native-performance-policy.md).
+On an RTX 5070 Ti, the cold native CUDA ratio to 0.7.1 was about **1.00×**:
+no measurable version speedup. Comparisons with CuPy separate host and
+device input. The results depend on the workload, BLAS configuration and
+host scheduling. See [release validation and raw data](docs/validation.md),
+[variance analysis](docs/measurement-variance.md) and the
+[measurement contract](docs/native-performance-policy.md).
 
 ## Documentation and research sources
 

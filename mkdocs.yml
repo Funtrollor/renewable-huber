@@ -114,6 +114,7 @@ nav:
   - User guide:
       - Installation: guide/installation.md
       - Quick start: guide/quickstart.md
+      - Upgrading to 1.0: guide/compatibility.md
       - Backends: guide/backends.md
       - Checkpoints: guide/checkpoints.md
   - Reference:
@@ -121,6 +122,8 @@ nav:
       - Support matrix (中文): support-matrix.md
       - Python API: reference/python-api.md
   - Performance:
+      - Release validation (中文): validation.md
+      - Measurement variance (中文): measurement-variance.md
       - CUDA performance paths: gpu-performance.md
       - Native performance policy: native-performance-policy.md
   - Development:

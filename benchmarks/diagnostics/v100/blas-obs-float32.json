@@ -1,0 +1,704 @@
+{
+  "schema": "renewable-huber-blas-diagnostic-v1",
+  "git_revision": "b7eadff179428e62f26aacd235b9b7c43615eb2f",
+  "numpy": "2.4.6",
+  "process_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "initial_blas_pools": [
+    {
+      "internal_api": "openblas",
+      "version": "0.3.31.188.0",
+      "threading_layer": "pthreads",
+      "num_threads": 24,
+      "architecture": "SkylakeX"
+    }
+  ],
+  "dataset_sha256": "b5068c81561d0e2c2a867cf423cc584e3f8e71a24e8d9456cde64e61d5268b4b",
+  "dtype": "float32",
+  "seed": 44,
+  "rounds": 12,
+  "operations_per_block": 2,
+  "summary": {
+    "numpy-24": {
+      "wall_ms": 293.76345000000003,
+      "solve_ms": 256.25475,
+      "gram_ms": 19.98525,
+      "other_ms": 18.09825,
+      "relative_mad": 0.0257321834966196,
+      "iterations": [
+        14
+      ],
+      "objective_span": 0.0
+    },
+    "numpy-12": {
+      "wall_ms": 129.56025,
+      "solve_ms": 98.250025,
+      "gram_ms": 18.548099999999998,
+      "other_ms": 13.10735,
+      "relative_mad": 0.005412153804889963,
+      "iterations": [
+        14
+      ],
+      "objective_span": 0.0
+    },
+    "numpy-6": {
+      "wall_ms": 59.76925,
+      "solve_ms": 34.563475,
+      "gram_ms": 14.442725,
+      "other_ms": 11.150575,
+      "relative_mad": 0.024190532757228822,
+      "iterations": [
+        14
+      ],
+      "objective_span": 0.0
+    },
+    "numpy-1": {
+      "wall_ms": 54.161375,
+      "solve_ms": 4.087675,
+      "gram_ms": 39.817325000000004,
+      "other_ms": 9.921524999999999,
+      "relative_mad": 0.03418210855983622,
+      "iterations": [
+        14
+      ],
+      "objective_span": 0.0
+    },
+    "native-global": {
+      "wall_ms": 35.213725000000004,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 35.213725000000004,
+      "relative_mad": 0.03396118984856061,
+      "iterations": [
+        15
+      ],
+      "objective_span": 0.0
+    }
+  },
+  "blocks": [
+    {
+      "round": 0,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 287.27405,
+      "solve_ms": 248.22885000000002,
+      "gram_ms": 19.53575,
+      "other_ms": 19.50945
+    },
+    {
+      "round": 0,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 129.1339,
+      "solve_ms": 97.11335,
+      "gram_ms": 18.75235,
+      "other_ms": 13.2682
+    },
+    {
+      "round": 0,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 61.3826,
+      "solve_ms": 34.659400000000005,
+      "gram_ms": 14.59965,
+      "other_ms": 12.12355
+    },
+    {
+      "round": 0,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 53.63245,
+      "solve_ms": 4.2585999999999995,
+      "gram_ms": 39.471900000000005,
+      "other_ms": 9.90195
+    },
+    {
+      "round": 0,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 40.230999999999995,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 40.230999999999995
+    },
+    {
+      "round": 1,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 42.671850000000006,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 42.671850000000006
+    },
+    {
+      "round": 1,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 54.6903,
+      "solve_ms": 4.25545,
+      "gram_ms": 40.036950000000004,
+      "other_ms": 10.3979
+    },
+    {
+      "round": 1,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 71.5803,
+      "solve_ms": 41.33895,
+      "gram_ms": 17.504849999999998,
+      "other_ms": 12.7365
+    },
+    {
+      "round": 1,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 139.11645,
+      "solve_ms": 105.0917,
+      "gram_ms": 19.335050000000003,
+      "other_ms": 14.6897
+    },
+    {
+      "round": 1,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 1011.77945,
+      "solve_ms": 971.1681,
+      "gram_ms": 19.71035,
+      "other_ms": 20.901
+    },
+    {
+      "round": 2,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 136.3649,
+      "solve_ms": 102.67580000000001,
+      "gram_ms": 19.5345,
+      "other_ms": 14.1546
+    },
+    {
+      "round": 2,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 71.4265,
+      "solve_ms": 40.952349999999996,
+      "gram_ms": 17.57345,
+      "other_ms": 12.9007
+    },
+    {
+      "round": 2,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 53.10275,
+      "solve_ms": 4.0562000000000005,
+      "gram_ms": 39.4332,
+      "other_ms": 9.61335
+    },
+    {
+      "round": 2,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 40.77065,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 40.77065
+    },
+    {
+      "round": 2,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 651.6655499999999,
+      "solve_ms": 610.7972,
+      "gram_ms": 19.7715,
+      "other_ms": 21.09685
+    },
+    {
+      "round": 3,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 291.38695,
+      "solve_ms": 252.5973,
+      "gram_ms": 20.31935,
+      "other_ms": 18.4703
+    },
+    {
+      "round": 3,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 36.64645,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 36.64645
+    },
+    {
+      "round": 3,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 53.52245,
+      "solve_ms": 4.10855,
+      "gram_ms": 39.5977,
+      "other_ms": 9.8162
+    },
+    {
+      "round": 3,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 57.7037,
+      "solve_ms": 33.610150000000004,
+      "gram_ms": 12.91685,
+      "other_ms": 11.1767
+    },
+    {
+      "round": 3,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 130.15335,
+      "solve_ms": 99.36439999999999,
+      "gram_ms": 18.011,
+      "other_ms": 12.77795
+    },
+    {
+      "round": 4,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 58.81115,
+      "solve_ms": 34.16785,
+      "gram_ms": 13.93185,
+      "other_ms": 10.71145
+    },
+    {
+      "round": 4,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 55.9715,
+      "solve_ms": 4.1181,
+      "gram_ms": 41.712999999999994,
+      "other_ms": 10.1404
+    },
+    {
+      "round": 4,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 33.72715,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 33.72715
+    },
+    {
+      "round": 4,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 404.5154,
+      "solve_ms": 365.9116,
+      "gram_ms": 20.3123,
+      "other_ms": 18.2915
+    },
+    {
+      "round": 4,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 130.40019999999998,
+      "solve_ms": 98.16704999999999,
+      "gram_ms": 18.61865,
+      "other_ms": 13.6145
+    },
+    {
+      "round": 5,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 129.06795,
+      "solve_ms": 97.8714,
+      "gram_ms": 18.19945,
+      "other_ms": 12.9971
+    },
+    {
+      "round": 5,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 285.1345,
+      "solve_ms": 247.2707,
+      "gram_ms": 19.9588,
+      "other_ms": 17.905
+    },
+    {
+      "round": 5,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 35.2375,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 35.2375
+    },
+    {
+      "round": 5,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 56.25885,
+      "solve_ms": 4.0668,
+      "gram_ms": 41.6997,
+      "other_ms": 10.49235
+    },
+    {
+      "round": 5,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 60.8721,
+      "solve_ms": 35.0329,
+      "gram_ms": 14.2858,
+      "other_ms": 11.5534
+    },
+    {
+      "round": 6,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 56.267700000000005,
+      "solve_ms": 4.14865,
+      "gram_ms": 41.74565,
+      "other_ms": 10.3734
+    },
+    {
+      "round": 6,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 34.9346,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 34.9346
+    },
+    {
+      "round": 6,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 292.2331,
+      "solve_ms": 254.23815000000002,
+      "gram_ms": 20.2669,
+      "other_ms": 17.72805
+    },
+    {
+      "round": 6,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 129.3241,
+      "solve_ms": 98.45765,
+      "gram_ms": 18.0334,
+      "other_ms": 12.83305
+    },
+    {
+      "round": 6,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 59.08135,
+      "solve_ms": 33.2956,
+      "gram_ms": 14.67625,
+      "other_ms": 11.1095
+    },
+    {
+      "round": 7,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 58.490899999999996,
+      "solve_ms": 34.12735,
+      "gram_ms": 13.684650000000001,
+      "other_ms": 10.678899999999999
+    },
+    {
+      "round": 7,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 128.75095,
+      "solve_ms": 97.4413,
+      "gram_ms": 18.710500000000003,
+      "other_ms": 12.59915
+    },
+    {
+      "round": 7,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 289.3778,
+      "solve_ms": 252.05005,
+      "gram_ms": 20.0117,
+      "other_ms": 17.31605
+    },
+    {
+      "round": 7,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 35.215450000000004,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 35.215450000000004
+    },
+    {
+      "round": 7,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 52.6632,
+      "solve_ms": 3.80715,
+      "gram_ms": 39.34375,
+      "other_ms": 9.5123
+    },
+    {
+      "round": 8,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 34.7996,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 34.7996
+    },
+    {
+      "round": 8,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 293.67055,
+      "solve_ms": 255.55470000000003,
+      "gram_ms": 20.480400000000003,
+      "other_ms": 17.63545
+    },
+    {
+      "round": 8,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 129.1044,
+      "solve_ms": 97.60825,
+      "gram_ms": 18.47755,
+      "other_ms": 13.0186
+    },
+    {
+      "round": 8,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 60.45715,
+      "solve_ms": 34.629099999999994,
+      "gram_ms": 14.923449999999999,
+      "other_ms": 10.9046
+    },
+    {
+      "round": 8,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 52.2688,
+      "solve_ms": 3.7595,
+      "gram_ms": 39.285849999999996,
+      "other_ms": 9.22345
+    },
+    {
+      "round": 9,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 52.101749999999996,
+      "solve_ms": 3.7253,
+      "gram_ms": 39.22705,
+      "other_ms": 9.1494
+    },
+    {
+      "round": 9,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 57.74065,
+      "solve_ms": 33.381299999999996,
+      "gram_ms": 13.8265,
+      "other_ms": 10.53285
+    },
+    {
+      "round": 9,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 127.23265,
+      "solve_ms": 96.80690000000001,
+      "gram_ms": 18.1334,
+      "other_ms": 12.292349999999999
+    },
+    {
+      "round": 9,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 293.85635,
+      "solve_ms": 256.9548,
+      "gram_ms": 20.095,
+      "other_ms": 16.80655
+    },
+    {
+      "round": 9,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 35.212,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 35.212
+    },
+    {
+      "round": 10,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 337.80905,
+      "solve_ms": 301.02855,
+      "gram_ms": 19.7702,
+      "other_ms": 17.0103
+    },
+    {
+      "round": 10,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 132.98995,
+      "solve_ms": 101.10665,
+      "gram_ms": 18.6872,
+      "other_ms": 13.196100000000001
+    },
+    {
+      "round": 10,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 66.32915,
+      "solve_ms": 38.5059,
+      "gram_ms": 16.6988,
+      "other_ms": 11.12445
+    },
+    {
+      "round": 10,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 56.100300000000004,
+      "solve_ms": 4.027,
+      "gram_ms": 42.1322,
+      "other_ms": 9.9411
+    },
+    {
+      "round": 10,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 33.970749999999995,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 33.970749999999995
+    },
+    {
+      "round": 11,
+      "group": "native-global",
+      "iterations": 15,
+      "final_objective": 0.018129628151655197,
+      "wall_ms": 34.0649,
+      "solve_ms": 0.0,
+      "gram_ms": 0.0,
+      "other_ms": 34.0649
+    },
+    {
+      "round": 11,
+      "group": "numpy-1",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 56.278999999999996,
+      "solve_ms": 4.21915,
+      "gram_ms": 41.85155,
+      "other_ms": 10.2083
+    },
+    {
+      "round": 11,
+      "group": "numpy-6",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 58.758700000000005,
+      "solve_ms": 34.49785,
+      "gram_ms": 12.860299999999999,
+      "other_ms": 11.40055
+    },
+    {
+      "round": 11,
+      "group": "numpy-12",
+      "iterations": 14,
+      "final_objective": 0.018129583448171616,
+      "wall_ms": 129.7964,
+      "solve_ms": 98.333,
+      "gram_ms": 17.84825,
+      "other_ms": 13.61515
+    },
+    {
+      "round": 11,
+      "group": "numpy-24",
+      "iterations": 14,
+      "final_objective": 0.018129585310816765,
+      "wall_ms": 312.6829,
+      "solve_ms": 274.68895,
+      "gram_ms": 19.6119,
+      "other_ms": 18.38205
+    }
+  ]
+}

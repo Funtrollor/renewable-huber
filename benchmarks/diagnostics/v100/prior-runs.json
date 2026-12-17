@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "role": "historical_diagnostics_not_release_evidence",
+  "baseline": "835cdfd4c9ff86c9cf22c2d5116c49aeb5074330",
+  "hashes": "SHA-256 over original host bytes; raw round/calibration files stay local",
+  "runs": {
+    "cpu-cold-a": {
+      "revision": "2eefd186098314af75081ca8362f05c9ecdfd693",
+      "checks": 16,
+      "passed": false,
+      "failed": [
+        [
+          "rust_native_cpu",
+          "latency",
+          "float32",
+          "l1",
+          [
+            "slowdown 1.104 exceeds limit 1.100",
+            "paired median slowdown 1.104 exceeds limit 1.100"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "latency",
+          "float32",
+          "none",
+          [
+            "slowdown 1.116 exceeds limit 1.100",
+            "paired median slowdown 1.104 exceeds limit 1.100"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "latency",
+          "float64",
+          "none",
+          [
+            "slowdown 1.127 exceeds limit 1.100",
+            "paired median slowdown 1.123 exceeds limit 1.100"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "streaming",
+          "float32",
+          "none",
+          [
+            "baseline relative MAD 5.7% exceeds 5.0%"
+          ]
+        ]
+      ],
+      "seconds": 0.5,
+      "cap": 512,
+      "sha256": {
+        "baseline.json": "8a7a7e17702efedbd4db33e03ee01930a49d3d704bc9649f9dc60f257861c171",
+        "candidate.json": "fcca669fdd0f29a2ddc311ad0970fd5af332aeed1f7f392bd5bc2a44502825f4",
+        "gate.json": "8a320787248d136ad42ef7c270305f8f8d3ee32cfc9ce2d9d1aa22c5f6e11aa8",
+        "sample-repetitions-plan.json": "add90c764f9b738e65842fa0ad283cfa988703b11983007a073e83640cbf0b68",
+        "calibration/baseline.json": "4ae6ffa16a183969c232c6b12ab6a1b72bfdaa2a25e1e25ff7c77df5ad67699b",
+        "calibration/candidate.json": "d366b39dbcee90cffc23333945d1a973c83182a1c37a18c083cd418b60d66435",
+        "rounds/00-baseline.json": "b815369b61537f7a107839c9dee867e42f8bf745ad06ed6f82a6916e8a9a46e0",
+        "rounds/00-candidate.json": "e6c2eea179b41575c0bfdfeaf78a6f0e262abe4f77735d8a63cf2af7b6517213",
+        "rounds/01-baseline.json": "c1ab5476ac220db0511cfdc72b9cfab462a5cfbb6e8ea46d3a7ec62c22d1daec",
+        "rounds/01-candidate.json": "84dbabc800d423e0e81f8be0f55810a72f5e860c5470b6083f29fa50720d8225",
+        "rounds/02-baseline.json": "2af03296c11e401ac7de3b17aebe35739cb33f093646b04e86327221b8925880",
+        "rounds/02-candidate.json": "efbd1c4c883654b6bbbea0e50c383daf4fedcabd15a7e6cef27bd0a61b96ee31",
+        "rounds/03-baseline.json": "7f91d3209c834a88cca3f8ee6d786de859d54ff2b8d1852c24660ba8c7d223a5",
+        "rounds/03-candidate.json": "6d10aa0a71d7140e4ca4638de3d5a63a14e4444d0a496f743e656a6ff128d653",
+        "rounds/04-baseline.json": "8d03e7025dfa7840eb9ce477ea322fc6da9cd44d33babf7de5ae0147c9795ca0",
+        "rounds/04-candidate.json": "76f5bd7332d37912508e323f0efb36c07eaf3ffa1eab1aeb9db2fcfa5e56b4a2",
+        "rounds/05-baseline.json": "5887e2a6ac91557b4cfdba097d55b61529888648d77f78e44e3870ca6fc14568",
+        "rounds/05-candidate.json": "95f821a02a634b4282a54c63086840e938c9af86a4557cb2fc2da30fe94e7e5d",
+        "rounds/06-baseline.json": "2dcef0ad8d1d33029f4583cb79a00d99ddba8f3a107d9a5bcc4b7c71cdbe6dc0",
+        "rounds/06-candidate.json": "c392ba5723ebfd8f878fe99f4b20718c4ab202d527614c427c9cf5fcf8a7a7f6",
+        "rounds/07-baseline.json": "ed84564f77ef0ddff30aa8db884e392462b88141946a00e5fdd15c2daf594a6a",
+        "rounds/07-candidate.json": "ee623dc2eec16fb47414c35d4bc34e489ddf6dfbace2fd03a922ddbd4f1a2d79",
+        "rounds/08-baseline.json": "528f3dc15fb43a94521fa026bb02238739b5023ae44905a2c9729b84c623a9d8",
+        "rounds/08-candidate.json": "ab26c2a5d0236862a6c24663b3e630beec4d63f3a6e101fcf4964836ccf8fa0b"
+      }
+    },
+    "cpu-cold-b": {
+      "revision": "2fe48fba148025a68f153f45d3056f961bb9ce2c",
+      "checks": 16,
+      "passed": false,
+      "failed": [
+        [
+          "rust_native_cpu",
+          "latency",
+          "float32",
+          "l1",
+          [
+            "slowdown 1.110 exceeds limit 1.100"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "latency",
+          "float64",
+          "none",
+          [
+            "slowdown 1.100 exceeds limit 1.100",
+            "paired median slowdown 1.106 exceeds limit 1.100"
+          ]
+        ]
+      ],
+      "seconds": 0.85,
+      "cap": 1536,
+      "sha256": {
+        "baseline.json": "814d0b25f941003072e999908d6d4794aeae49f3e275c48a1c05bf7eece39e8f",
+        "candidate.json": "08291660654978aa61b4737cc93be4514e57f346beba89dcb2c151f74c56bcfe",
+        "gate.json": "d48f319ee8f79bcada24a900c0282e44f51aec13045277c357b59805c2263ca6",
+        "sample-repetitions-plan.json": "60a88be48d228dc09ae1d3471c096b9198593cd0af9ea55864751bbbd47264d3",
+        "calibration/baseline.json": "d31670bd7e617d178f9b83c31c46d20f0034f07098ea61de632f5b1bfd9a5577",
+        "calibration/candidate.json": "9e28c78e88564ac10ad3680c2747226dcbc13e87ba64052f50f088a2144fd32c",
+        "rounds/00-baseline.json": "f2c427183889b2f3e8797fc247293ac0a0810419ecd7585e2e8b3f36ded72b17",
+        "rounds/00-candidate.json": "9213385c00b9149c0f525d84034b183ed3d7c16e79197ad1e83bb12040a909ae",
+        "rounds/01-baseline.json": "16cb2ef0978b60623ca888a6cb828badebc662f353929356af63407de0125df8",
+        "rounds/01-candidate.json": "3cb5d5650ce80b496c09e26e06c73f5814fa3c1e8b5b387e4787e3fbb3ec85f4",
+        "rounds/02-baseline.json": "9b59afa68ac4ccb7870d56c5dd3475cca05d5deb7ce2f0014a0228b6bd4d59fd",
+        "rounds/02-candidate.json": "2d5f3c9a70f2b6a6fd265af03b1f33285479121f0b2b409d20994c01b58e9e94",
+        "rounds/03-baseline.json": "b8fba733b9ca4f3bd7e23b07a02818cc2d1bb8f27d842f678e52d2e5171dd15b",
+        "rounds/03-candidate.json": "4387d74cfa1e03c682a1549929815ca3655d37e159704602dfc5de128513d770",
+        "rounds/04-baseline.json": "93eec846ec483e482a8e441772c0fba31a4af87e62240b702580a65cbedc72d6",
+        "rounds/04-candidate.json": "e10c58b620e7086c59fc0e72118874c33f464c7e6c97d6e186d00b996ef1c65f",
+        "rounds/05-baseline.json": "cdf52507a21e860f5b5491304cde5fb5ffacabb88c09e736e6638184d934f6d7",
+        "rounds/05-candidate.json": "b54a39d07ebb56595a25d301e4b4a6209c6e63bbf75a7219f699330913bc49e3",
+        "rounds/06-baseline.json": "7ddd15d5e02699697e78a235a9b5d19c9f5db388cdae443ba9adf091dedb752e",
+        "rounds/06-candidate.json": "96923bde58a6a252c622d57654ab8009354ba0a25be604707adb577fed9a5e3c",
+        "rounds/07-baseline.json": "dd519b54883d452a9aaa1981de32ac146cd5db376c489cb65075164be0d99b25",
+        "rounds/07-candidate.json": "69847c67bb3fe1069fe65f7f95d389695c548ea900a083885da32d1a7124b493",
+        "rounds/08-baseline.json": "176f67a039bf3bf461d3e900a93bc03b8b9a52265006641f7f67daff473a363b",
+        "rounds/08-candidate.json": "519f7081c9e6bfc1443cdf46e21a3fd04ee987433d519069f2f317a089ab3289"
+      }
+    },
+    "latency-c": {
+      "revision": "2fe48fba148025a68f153f45d3056f961bb9ce2c",
+      "checks": 4,
+      "passed": true,
+      "failed": [],
+      "seconds": 0.26,
+      "cap": 640,
+      "sha256": {
+        "baseline.json": "c0d0df7a8921949b530ce66c9238b001de1356a103822b6ec5a0da4849253404",
+        "candidate.json": "426e408ca671bb277bfa8f1a4776f35253b08845ae7bf7cd0370788e5a927b82",
+        "gate.json": "ff58d66cf77343e9ec956c5a7dcffc65193098043742609ea083d46bb7b63b06",
+        "sample-repetitions-plan.json": "f99d568dfeee5ceba2f642cf3342051ed553b6063926cc8f1ca757a7095b4b38",
+        "calibration/baseline.json": "56909e35c5116ddeaaf58ea47e8983f67bff05ee8e05fab495e02165a28e877e",
+        "calibration/candidate.json": "3555efe4ae85a8e84aefcd56d6980408369028ec40ed0b085345b5594ead4941",
+        "rounds/00-baseline.json": "34007a34b1ec862fea1f9c4116fa11d112a70aba3ddaf6d69c135e008712b9ab",
+        "rounds/00-candidate.json": "22d81d541743cb79662efe928bf482999b0f21f4e59ad86f5a7b7fb5fa058f10",
+        "rounds/01-baseline.json": "4bae78125cdd680942aeddb0b72f63f327d3bb8b8ba3dd50b47a930b94689069",
+        "rounds/01-candidate.json": "2ae9fc7033d94560e6ac20b412b108c4585e313d3b850d2494f9f684c746e97c",
+        "rounds/02-baseline.json": "c57e383dd0b6d00c17ab4b0390f93b417b5c7c54cd64811d9239666d915f7e19",
+        "rounds/02-candidate.json": "4a35eeee75075a02523e910383f511de2949079080fcf8d01ed1b4e4e84eb5cc",
+        "rounds/03-baseline.json": "1ac7c26d4e5294cbc68f355cc1146683479b54d86340afefae6ca01369ceb4b3",
+        "rounds/03-candidate.json": "46154ef67eae76edc7d662c86d9d4ed90ebb7631f6999c1ba654ce9012578c8d",
+        "rounds/04-baseline.json": "9fb745340cb400242822636b754184bf5aa1c85c230d6685442c8024aaa38519",
+        "rounds/04-candidate.json": "54620e295f06795dec78606681c6eb502544882c09803ebe5a5542a9eb3d2886",
+        "rounds/05-baseline.json": "7a85b1495ff95484114c9a047f890cdac51a3722f584ba9f4bfc6fc274e85645",
+        "rounds/05-candidate.json": "09ec330cb04355da679ae99fa82dda51e53df1ca8decfa683c1f2d8b9bcaa1dc",
+        "rounds/06-baseline.json": "99f3c35d9842b3219c803047d9b351d8460b19b599b3daf27cdb55fbbc2c7896",
+        "rounds/06-candidate.json": "debdc253c204c1adc220cf21e961255b90ffaa88a7ae5d0ace3e5e5cb7ce037a",
+        "rounds/07-baseline.json": "a0894cebfaceb001b267a1f9db06831a849b8e253e2a869c9c6069369dd50837",
+        "rounds/07-candidate.json": "06b12839a23014c351f81582afbffd0e6866347fc4dace0bb2ea722d1a2b9f2e",
+        "rounds/08-baseline.json": "41b2ff0fa54b87f6b48f6b25e8c38b35eb2466f9b1d4fe64715e7e9d8c2fa006",
+        "rounds/08-candidate.json": "1e6ff5cc21a265b12b4583ac10a9d762d111fea7b51aafd2fe7d95a2c14037ad"
+      }
+    },
+    "cpu-cold-c": {
+      "revision": "b47d594dfd8845a6060d446cdd3ba9ea4c6d0e9a",
+      "checks": 16,
+      "passed": false,
+      "failed": [
+        [
+          "rust_native_cpu",
+          "latency",
+          "float64",
+          "none",
+          [
+            "slowdown 1.108 exceeds limit 1.100",
+            "paired median slowdown 1.100 exceeds limit 1.100"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "wide",
+          "float64",
+          "l1",
+          [
+            "candidate relative MAD 8.3% exceeds 5.0%"
+          ]
+        ]
+      ],
+      "seconds": 0.8,
+      "cap": 1600,
+      "sha256": {
+        "baseline.json": "dd77df68451695dcc48dbf280d6dddabcf73b5cbdb16722bcddc63fcd82421e7",
+        "candidate.json": "4bc56566f0d1528b977496cbc90b0fb00802574ccb4587173ddea05fcbf8ff8b",
+        "gate.json": "61ab07c8fa0eadcb3b2d9ad010a1cb4202bddecaf4d4dcb25cff71bbd5b33c25",
+        "sample-repetitions-plan.json": "7d206d6216c57beeda73b260ae9a9904448303e02b4ddd959f4b7d2338678dfe",
+        "calibration/baseline.json": "b5c2797df9af093dca227012836429a6d9f7a78d6be5ef38dd3bdce9244344de",
+        "calibration/candidate.json": "2b3b6b4baa09f00017f95a1028d186614a36eb927c5f93bf002bdbd8b2c0a2ad",
+        "rounds/00-baseline.json": "035db91f53f363e1cb90578d702276b0cc6184871e65d15fc778686d9cca086a",
+        "rounds/00-candidate.json": "5185ce488189c52ebf2c4217b9c891cb663624d5f5789b85634f3096936da83b",
+        "rounds/01-baseline.json": "3655ba526afdc9fa46f4fd73b4080d96f6bc93a54da08dc00439e993e9c8b354",
+        "rounds/01-candidate.json": "dc1aca309c7f27bf9e825b4972334c1a64d7ea2851f21f1b82c621c8776d9b89",
+        "rounds/02-baseline.json": "a83577f274c2cc89878e5386f40e476ff3dbd351e808f30c530c25b8ef64bdcb",
+        "rounds/02-candidate.json": "fd26997d365d8c0ebbb712ff0f8ea352afd559af1fa61de2676e610655a80802",
+        "rounds/03-baseline.json": "62665eea8f1445b65662f7835f2f365be6cd987cd17506adc5c77d06343fbe4e",
+        "rounds/03-candidate.json": "7dc603ece70087ecca0a38e0dba003025ceb39fa70c18ae7039751029ae35ec9",
+        "rounds/04-baseline.json": "cc1e770b735d495349c0d7cde5a66a91e49db9490de40befe5d6e8aafd80102d",
+        "rounds/04-candidate.json": "314434e1a52afac4c484a63141846167e3238d556f4a0b2e637e0b4c43ab3e1b",
+        "rounds/05-baseline.json": "578d29df965b6c5f14e48ebda8952a3d2a1c1a967ab5e7c78da1a44508719c64",
+        "rounds/05-candidate.json": "2587443e8b3a6c4f8a4d9d4107f6885836f00118fe76795b21b191154f5b7785",
+        "rounds/06-baseline.json": "28447308793961af61411897bad3e22b335bd5f82bcdc90f2357252efc3eb737",
+        "rounds/06-candidate.json": "bc1c59866a118daea1aa0e4eb4f336291ffe2963e6c2561c1259f74ad756c533",
+        "rounds/07-baseline.json": "6e2b590763145c9f117f865263416b1f94940e6a24455392c7d54e3d110d0615",
+        "rounds/07-candidate.json": "ff3fe922d0ec4306ce67fc96db21be9b7237e20727524024aa2dbae840aab473",
+        "rounds/08-baseline.json": "4775ae7225d81fb219fdcf8b899225e3fe4e605487a39740be23f2b9446db09c",
+        "rounds/08-candidate.json": "cb6d4348f43b23d2adcb1a96ade87877b85fc9a3ff3a734b16055bb389f0fc73"
+      }
+    },
+    "cpu-cold-d": {
+      "revision": "a5fd2055ae945be743dd68e2a27dbe268ec7e710",
+      "checks": 16,
+      "passed": false,
+      "failed": [
+        [
+          "rust_native_cpu",
+          "reference",
+          "float64",
+          "none",
+          [
+            "candidate relative MAD 7.0% exceeds 5.0%"
+          ]
+        ]
+      ],
+      "seconds": 1.15,
+      "cap": 3072,
+      "sha256": {
+        "baseline.json": "42e7d133037db1494ce12b4946d7bb7ef7f93fc06f35cec42ba816b6a4be51a8",
+        "candidate.json": "bca3368c84c7640831dcc16f9eb356e7695f24ddf25dc2888d6e3e2cd9ebc483",
+        "gate.json": "3658e73a3a5e15c9c6d14113eb6cd7d755186d9990230145e1dfa9b367f8a5b9",
+        "sample-repetitions-plan.json": "237944dbdf78c382be1d212ddbd69f584af1ff2d3895719e023b69ee0efab12d",
+        "calibration/baseline.json": "ea55811c4a0cc38bf5e45f75b379890e7a249ec17d84295d9f10606c13503f42",
+        "calibration/candidate.json": "7f841ecb02701479a0c0ead38a1e50b6dd159931afbb79b0935771c2a0dc027d",
+        "rounds/00-baseline.json": "918dadfd54731ceb9e7d164ec4c3e695afd47f4da2b58534e4d9d3a9ada8868e",
+        "rounds/00-candidate.json": "74d4036441d00eca6b127e6f58d680826b5d448154f065ea62cec532bb2e18c9",
+        "rounds/01-baseline.json": "3e2a7a464b32f789d459b9a964525b3b4aeb42ea66f420ef9da82cb8ce6a95a7",
+        "rounds/01-candidate.json": "ad05a250b93f95bf8c9e2e0da690846d812b0294fcc493af98f42da3414a992d",
+        "rounds/02-baseline.json": "1693336658709e31d424823c0ececcfb6e8cefa5b92542f7257ed1339281fe38",
+        "rounds/02-candidate.json": "da097ddada702f9abd46bcf9b7dc428131acd9632a13186d91cead8512fe4f7a",
+        "rounds/03-baseline.json": "e5896de1340f2749bac4541ee281a048bec314ceb540a40811e4f238798e9fd3",
+        "rounds/03-candidate.json": "67a78a5441dcb5cc65273206dcf27e59ad96f318c32eb47a5b99fd80f3e11991",
+        "rounds/04-baseline.json": "6de6fa1ee8cbbeaf755b55c49c12a8b6ae223aeb780bf0e31ea16bf8f6a59394",
+        "rounds/04-candidate.json": "804c09082fd7a6b6f13a9e23abe2b5752ad547424b535f5ad2fcfd9100b7910d",
+        "rounds/05-baseline.json": "f5c84f3828b2e657f00f3b80af75f453e17940630408e3e46295e5115bcd791a",
+        "rounds/05-candidate.json": "b021848c123aef17abddc4b6cf7c3a19c7aad1657a6fffd518733ee886b3b804",
+        "rounds/06-baseline.json": "3e5ead517a685d3d38dd6d9b83434b6bf95d676367aae2efb5853c1f225061c6",
+        "rounds/06-candidate.json": "e713747233546827bac0bd7b3a3ae69042e91e864d6645389b8efd50e0cd1e00",
+        "rounds/07-baseline.json": "19963e67e0b8c49c623250d9eebf5c9e998d78e3e63daea88e5c9ef86b4cd8fd",
+        "rounds/07-candidate.json": "6abafa41e80ed2d1d74bcc8902ddbadbe1ccffcd84b1fc3ebd6acf5cdd273157",
+        "rounds/08-baseline.json": "e261a205a0ec7a5c39c509f1d8c0749e144e23400e92e22e0e17c8017d7781a9",
+        "rounds/08-candidate.json": "9f568fd1b41190ffa9dccc469396d379bf15bbdb5438d7265889394c4b8b840a"
+      }
+    },
+    "cpu-steady-d": {
+      "revision": "a5fd2055ae945be743dd68e2a27dbe268ec7e710",
+      "checks": 16,
+      "passed": false,
+      "failed": [
+        [
+          "rust_native_cpu",
+          "latency",
+          "float32",
+          "l1",
+          [
+            "baseline relative MAD 6.2% exceeds 5.0%",
+            "candidate relative MAD 5.8% exceeds 5.0%"
+          ]
+        ],
+        [
+          "rust_native_cpu",
+          "wide",
+          "float64",
+          "l1",
+          [
+            "candidate relative MAD 5.7% exceeds 5.0%"
+          ]
+        ]
+      ],
+      "seconds": 1.15,
+      "cap": 3072,
+      "sha256": {
+        "baseline.json": "2e36da0d116ac509a5fefdf48984bf9486f350c3c05daa79bf70f9dabe3678fb",
+        "candidate.json": "9e07fe569e0aab809849af544534eca47c486c9d4de8c5ce85f93a8797c602c8",
+        "gate.json": "f3fdb8e63b9cc45d714092d213a6897a2029239ada6ef5c9196b83ef20fc9d2c",
+        "sample-repetitions-plan.json": "ef071581445788584c31f8777472f7a197ff1bc5da4ec1cc647348f2946d28af",
+        "calibration/baseline.json": "3e178039d17564ad232dde81558dd7ba5978b2a98e071c1679c4c977be0e991a",
+        "calibration/candidate.json": "495b6a2750531866fc4bbac7f3fa7de616c9adff2007b42de1b2d989f8ab7d2f",
+        "rounds/00-baseline.json": "5c9f23046bca1dc95bac9d25be026bf419f8d69a26d152f9de02d5f378de505e",
+        "rounds/00-candidate.json": "09b208e83c65935e705a2a2cd01a489d221a6071d16767c1fe2b11b031a9a4c0",
+        "rounds/01-baseline.json": "b8d5d6653993b9cca64338007b42d7a81fc9febce4d52e23d8b2fc737b715781",
+        "rounds/01-candidate.json": "4bcb0ec2721eb08e3fb423588fc7c0657ecb08d09a663cda8646f5085f417114",
+        "rounds/02-baseline.json": "eda84ce3055434eef2d88981698648f66908563b6723f5b393b5cf5d5817b45a",
+        "rounds/02-candidate.json": "948c53b0328f6085feb9eea0ad710f21dd5183409e390cfe15d7e7e3b0b0a332",
+        "rounds/03-baseline.json": "ce196b477e8a1c6cf1fa7af6d76f5775358912bd7a52b8f0c6cc894e92dae135",
+        "rounds/03-candidate.json": "f2711e8ead4f99ea3c4f21d231760a6d1ea1c731627b0c918299b2a9f8e55cc8",
+        "rounds/04-baseline.json": "f302446ac331d3ed8eb20c76be0b0abc1a5d6c40f8e29d8b3b7da604b0af93fd",
+        "rounds/04-candidate.json": "f8107cc2069aba79f76d3f3ff87bc5ad6ef79cdc0c861972ce8cde776bceb0d4",
+        "rounds/05-baseline.json": "601b7afd4555fe655101ae674258db287cda91fdb6e87067906fb421057e6852",
+        "rounds/05-candidate.json": "69a29931d1a532e2fe350cf39ee3bf45d2b2bf4f2f22feca743f3cb2c781f494",
+        "rounds/06-baseline.json": "2b803bf62b7eed2b60d017a857047a88d324a1031d7095bc3628808636acf847",
+        "rounds/06-candidate.json": "316610de9ea8d55f7748b6e3e86a5ef5a15bcb6083690a89c26f06a168d363da",
+        "rounds/07-baseline.json": "7552bdcb7639e2ec0f4a2eb25a6b52190bacda79ad73fb81566a29e51a433a25",
+        "rounds/07-candidate.json": "13c350f21f5b12f59b380d676a2b4afb14d4197984a5c31c00511a57d0749b24",
+        "rounds/08-baseline.json": "0f9ea580c40ec74b7dbdb3bb62a696dff70bc8c372812e302b2eaec52a01e027",
+        "rounds/08-candidate.json": "8a3de25fe03631571133ce861c68224591e9d8796859b8545c55ba458bec6027"
+      }
+    },
+    "gpu-cold-d": {
+      "revision": "a5fd2055ae945be743dd68e2a27dbe268ec7e710",
+      "status": "aborted: backend lifetime investigation; no gate",
+      "sha256": {
+        "sample-repetitions-plan.json": "4702751a03ccdb6ce6a682e97f91364c034f3fdb47674ceb39b7fc83a4bc0bd0",
+        "calibration/baseline.json": "e4a3c83f952580d9423e39bd91c6257ce21602207cca4e5b7efb55b09b42f94b",
+        "calibration/candidate.json": "7575f12d7375df8069c57e0b5df084306d8a75b4e70099ec629acadeb3737cd1",
+        "rounds/00-baseline.json": "d4eda11b940b1c8434e22991cc21dcd5f56b86b806c8650f1d29ff8cbe1f5750",
+        "rounds/00-candidate.json": "7ccb984c1c542f36a33e093ca2d17bf72657ae6fa15cdcea71f0a806748744e6",
+        "rounds/01-baseline.json": "0d4411027bea0ffff942a048769a3eac6ea2c9e2721a6f5ff4aec3de58ab905f",
+        "rounds/01-candidate.json": "5f8887e32d456945b5a77dbbb00b8d9e3d90e0a2f73568acde7f74e5c6957e92",
+        "rounds/02-baseline.json": "83a69a623031df3e6806a7602a3492b9dc7c8aac530dfe86e09b7e58ad34f8ea",
+        "rounds/02-candidate.json": "9c34934ecddb9267d037a7d47fd0cdafdf0fdfccc3b802f56c56a25364268acf",
+        "rounds/03-baseline.json": "6877c05aa2d7fe6f52872d7d5a1121653f1ffbb1e7e886ce877f075fe3f23fd1",
+        "rounds/03-candidate.json": "ea62cb1fdd5de8bb847874b6702a391baf66a46c48f5ebcfad24b0695c198530",
+        "rounds/04-baseline.json": "adb9f6e1afd6c85208a194b9d781ac88a8866012f53dbfba86df11083bb72ec4",
+        "rounds/04-candidate.json": "fa9e4aeeac893fa3397ac3d263d84720f483cdc0abb8db123aae07928246845b",
+        "rounds/05-candidate.json": "c071d5386b1be0538b431463b47dbc3b4905ccb69bf433d827713d551f28716e"
+      }
+    }
+  }
+}

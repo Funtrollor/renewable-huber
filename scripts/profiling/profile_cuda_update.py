@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import functools
+import inspect
 import json
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -15,17 +17,31 @@ from typing import Any
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
+sys.path.insert(0, str(PROJECT_ROOT))
 
+from scripts.benchmarks.shape_sweep.source_root import (  # noqa: E402
+    assert_measuring,
+    put_source_on_path,
+)
+
+MEASURED_ROOT = put_source_on_path()
+
+import renewable_huber  # noqa: E402
 from renewable_huber import RenewableHuberRegressor  # noqa: E402
 from renewable_huber.state import RenewableHuberState  # noqa: E402
+from scripts.benchmarks.shape_sweep.shapes import (  # noqa: E402
+    Shape,
+    _dataset_checksum,
+)
+from scripts.benchmarks.shape_sweep.shapes import make_batches as make_sweep_batches  # noqa: E402
+from scripts.benchmarks.shape_sweep.timing import _restore_empty_state  # noqa: E402
 
 
-def _git_revision() -> str:
+def _git_revision(root: Path = MEASURED_ROOT) -> str:
     try:
         completed = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=PROJECT_ROOT,
+            cwd=root,
             check=True,
             capture_output=True,
             text=True,
@@ -33,6 +49,18 @@ def _git_revision() -> str:
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return completed.stdout.strip()
+
+
+def _checked_revision(root: Path, expected: str | None) -> str:
+    """Validate launcher metadata against Git when available inside the trace."""
+    actual = _git_revision(root)
+    if expected is None:
+        return actual
+    if not re.fullmatch(r"[0-9a-f]{40}", expected):
+        raise ValueError("expected a full Git commit SHA")
+    if actual not in ("unknown", expected):
+        raise ValueError(f"source changed during profiling: expected {expected}, got {actual}")
+    return expected
 
 
 def make_batches(
@@ -79,7 +107,12 @@ def _install_phase_ranges() -> None:
 
     estimator = RenewableHuberRegressor
     estimator._prepare_batch = ranged("prepare", estimator._prepare_batch)  # type: ignore[method-assign]
-    estimator._run_update = ranged("update", estimator._run_update)  # type: ignore[method-assign]
+    # The released 0.7.1 estimator used a static method. Retain the descriptor
+    # when profiling both source trees with the same measurement harness.
+    update = ranged("update", estimator._run_update)
+    if isinstance(inspect.getattr_static(estimator, "_run_update"), staticmethod):
+        update = staticmethod(update)
+    estimator._run_update = update  # type: ignore[method-assign]
     estimator._commit = ranged("commit", estimator._commit)  # type: ignore[method-assign]
 
 
@@ -127,12 +160,9 @@ def _restore_empty_native_model(
 ) -> None:
     """Reset one resident native engine without timing handle construction."""
 
-    model._backend.restore_native_state(empty_state)
-    model._state = empty_state.copy()
-    model._diagnostics = None
-    model.n_samples_seen_ = 0
-    model.n_iter_ = 0
-    model._sync_public_coefficients()
+    # Restore the very same snapshot to both mirrors. Assigning a second
+    # copy changes its token and forces a redundant restore in batch zero.
+    _restore_empty_state(model, empty_state)
 
 
 def _metadata(
@@ -150,8 +180,10 @@ def _metadata(
         name = name.decode(errors="replace")
     metadata = {
         "schema": "renewable-huber-nsight-profile",
-        "schema_version": 1,
-        "git_revision": _git_revision(),
+        "schema_version": 2,
+        "git_revision": _checked_revision(MEASURED_ROOT, args.measured_revision),
+        "benchmark_harness_git_revision": _checked_revision(PROJECT_ROOT, args.harness_revision),
+        "dataset_sha256": args.dataset_sha256,
         "python": platform.python_version(),
         "platform": platform.platform(),
         "numpy": np.__version__,
@@ -175,12 +207,15 @@ def _metadata(
             "cuda_graphs": args.cuda_graphs,
             "cuda_fast_math": args.cuda_fast_math,
             "seed": args.seed,
+            "dataset": args.dataset,
             "phase_ranges": args.phase_ranges,
             "resident_engine": args.engine == "native_cuda",
             "includes_engine_initialization": args.engine != "native_cuda",
             "engine_prime_runs": 1 if args.engine == "native_cuda" else 0,
             "repeat_state_reset": (
-                "restore_empty_portable_state" if args.engine == "native_cuda" else "new_estimator"
+                "restore_empty_state_outside_timing"
+                if args.engine == "native_cuda"
+                else "new_estimator"
             ),
         },
         "elapsed_seconds": elapsed,
@@ -198,6 +233,9 @@ def _metadata(
 
 
 def main() -> int:
+    # Unit tests may import the helpers alongside an installed wheel. Only
+    # the executable profiler must actually be measuring the selected tree.
+    assert_measuring(renewable_huber.__file__)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=100_000)
     parser.add_argument("--features", type=int, default=90)
@@ -214,11 +252,19 @@ def main() -> int:
     parser.add_argument("--cuda-fast-math", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
+        "--dataset",
+        choices=("profile", "sweep"),
+        default="profile",
+        help="Use sweep and its case-specific dataset_seed for a shape-sweep comparison",
+    )
+    parser.add_argument(
         "--phase-ranges",
         action="store_true",
         help="add phase/prepare, phase/update and phase/commit NVTX ranges",
     )
     parser.add_argument("--metadata-output", type=Path)
+    parser.add_argument("--measured-revision", help="commit resolved before starting Nsight")
+    parser.add_argument("--harness-revision", help="harness commit resolved before starting Nsight")
     args = parser.parse_args()
     if (
         args.samples < 1
@@ -239,13 +285,18 @@ def main() -> int:
     except ImportError as error:
         parser.error(f"CuPy CUDA is required: {error}")
 
-    host_batches = make_batches(
-        samples=args.samples,
-        features=args.features,
-        batch_size=args.batch_size,
-        dtype=args.dtype,
-        seed=args.seed,
-    )
+    if args.dataset == "sweep":
+        shape = Shape("profile", args.samples, args.features, args.batch_size)
+        host_batches = make_sweep_batches(shape, seed=args.seed, dtype=args.dtype)
+    else:
+        host_batches = make_batches(
+            samples=args.samples,
+            features=args.features,
+            batch_size=args.batch_size,
+            dtype=args.dtype,
+            seed=args.seed,
+        )
+    args.dataset_sha256 = _dataset_checksum(host_batches)
     if args.input_location == "device":
         batches = [(cp.asarray(X), cp.asarray(y)) for X, y in host_batches]
     else:
